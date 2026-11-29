@@ -479,6 +479,8 @@ const mapCourt=r=>({id:r.id,name:r.naziv,lim:r.granica?String(r.granica).slice(0
 let me=null;
 const S={pay:{},work:[],myRecent:[],types:[],children:[],trainers:[],entries:[],trenerVidiCijene:true,msg:{naslov:'',uvod:'',zavrsetak:''}};
 const SP=()=>isDir()||S.trenerVidiCijene;
+const byTime=(a,b)=>(a.from||'99:99').localeCompare(b.from||'99:99')||(a.to||'').localeCompare(b.to||'')||a.ts-b.ts;
+const firstT=l=>l.reduce((m,e)=>(e.from||'99:99')<m?(e.from||'99:99'):m,'99:99');
 const pOne=tid=>{const k=selKids();return k.length===1?effP(k[0],tid):type(tid).price};
 const effP=(kid,tid)=>{const p=S.kprice&&S.kprice[kid]&&S.kprice[kid][tid];return p!=null?p:type(tid).price};
 let loadedMonth=null,view='unos',W={step:1},month=today().slice(0,7),trFilter='',reportChild=null,busy=false,E=null;
@@ -819,9 +821,9 @@ V.pregled=()=>{
  Object.keys(bd).sort().reverse().forEach((d,i)=>{
   const perKid=groupBy(bd[d],e=>e.childId);
   h+=`<details class="day" ${i===0?'open':''}><summary><span>${fmtDay(d)}<br><span class="s">${termTxt(sessions(bd[d]).length)} · ${Object.keys(perKid).length} djece</span></span><span class="amt">${km(sum(bd[d],e=>e.amount))}</span></summary>`;
-  Object.keys(perKid).sort((a,b)=>child(a).name.localeCompare(child(b).name,'bs')).forEach(cid=>{
+  Object.keys(perKid).sort((a,b)=>firstT(perKid[a]).localeCompare(firstT(perKid[b]))||child(a).name.localeCompare(child(b).name,'bs')).forEach(cid=>{
    const l=perKid[cid];
-   h+=`<div class="kidhead"><span>${esc(child(cid).name)}</span><span>${km(sum(l,e=>e.amount))}</span></div>`+l.sort((a,b)=>a.ts-b.ts).map(e=>`<button class="row sub" data-act="edit" data-id="${e.id}"><span class="dot" style="--c:${typeColor(e)}"></span><div class="grow s"><b style="color:var(--ink);font-weight:600">${esc(e.typeName)}</b> · ${hrs(e.hours)}${e.from?' · '+tRange(e):''} · ${esc(trName(e.trainerId))}</div><span class="s">${km(e.amount)}</span><span class="editlbl">Uredi</span></button>`).join('');
+   h+=`<div class="kidhead"><span>${esc(child(cid).name)}</span><span>${km(sum(l,e=>e.amount))}</span></div>`+l.sort(byTime).map(e=>`<button class="row sub" data-act="edit" data-id="${e.id}"><span class="dot" style="--c:${typeColor(e)}"></span><div class="grow s"><b style="color:var(--ink);font-weight:600">${esc(e.typeName)}</b> · ${hrs(e.hours)}${e.from?' · '+tRange(e):''} · ${esc(trName(e.trainerId))}</div><span class="s">${km(e.amount)}</span><span class="editlbl">Uredi</span></button>`).join('');
   });
   h+=`</details>`;
  });
@@ -840,7 +842,7 @@ V.lista=()=>{
  if(LST.k==='trener')h+=`<button class="btn" data-act="radno" data-id="${LST.v}">Radno vrijeme ›</button>`;
  if(!es.length)return h+`<div class="empty" style="margin-top:12px">Nema treninga.</div>`;
  const bd=groupBy(es,e=>e.date);
- Object.keys(bd).sort().reverse().forEach(d=>{const l=bd[d].sort((a,b)=>child(a.childId).name.localeCompare(child(b.childId).name,'bs')||a.ts-b.ts);
+ Object.keys(bd).sort().reverse().forEach(d=>{const l=bd[d].sort((a,b)=>byTime(a,b)||child(a.childId).name.localeCompare(child(b.childId).name,'bs'));
   h+=`<div class="dayhead"><span>${fmtDay(d)}</span><span class="muted">${km(sum(l,e=>e.amount))}</span></div><div class="rows">`+l.map(e=>`<button class="row" data-act="edit" data-id="${e.id}"><span class="dot" style="--c:${typeColor(e)}"></span><div class="grow"><div class="t">${esc(child(e.childId).name)}</div><div class="s">${esc(e.typeName)} · ${hrs(e.hours)}${e.from?' · '+tRange(e):''} · ${esc(trName(e.trainerId))}</div></div><span class="amt">${km(e.amount)}</span></button>`).join('')+`</div>`});
  return h+`<p class="note">Tapnite trening da ga izmijenite ili obrišete.</p>`;
 };
