@@ -345,6 +345,9 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 .wcd.fr{background:#1D9E75;border-color:#1D9E75;color:#fff}.wcd.fr small{color:#d6f3e8}.wcd i.fi{background:#5DCAA5;border:1px solid #fff}
 .lg5{background:#1D9E75}.lg6{background:var(--brand);position:relative}.lg6:after{content:'';position:absolute;top:1px;right:1px;width:5px;height:5px;border-radius:50%;background:#5DCAA5}
 .hrow.fr{background:#E1F5EE;border-color:#5DCAA5}.hrow.fr .s{color:#0F6E56}
+.mtag{background:#FAEEDA;color:#633806}
+.mrow{display:flex;align-items:center;gap:6px;width:100%;text-align:left;font:inherit;font-size:14px;color:var(--ink);padding:10px 12px;margin:0 0 8px;cursor:pointer}.mrow .mchev{margin-left:auto;color:var(--brand);font-size:13px;white-space:nowrap}
+.linkbtn{background:none;border:0;padding:10px 0 2px;font:inherit;font-size:14px;color:var(--brand);cursor:pointer;text-align:left}
 </style>
 </head>
 <body>
@@ -480,8 +483,8 @@ async function loadBase(){
   q(sb.rpc('vrste_lista')),
   q(sb.from('postavke').select('*').eq('id',1))]);
  S.trainers=p.map(mapP);S.children=c.map(mapC);S.types=t.map(mapT);
- const [ct,pz,fb]=await Promise.all([q(sb.rpc('tereni_lista')).catch(()=>null),q(sb.from('djeca_pauze').select('*')).catch(()=>null),isDir()?loadFree():null]);
- S.courts=(ct||[]).map(mapCourt);if(fb)S.free=fb;S.courtsOk=!!ct;S.pauses=(pz||[]).map(z=>({kid:z.dijete_id,od:z.od,do:z.do_||null}));
+ const [ct,pz,fb,mn]=await Promise.all([q(sb.rpc('tereni_lista')).catch(()=>null),q(sb.from('djeca_pauze').select('*')).catch(()=>null),isDir()?loadFree():null,isDir()?loadManual():null]);
+ S.courts=(ct||[]).map(mapCourt);if(fb)S.free=fb;if(mn)S.manual=mn;S.courtsOk=!!ct;S.pauses=(pz||[]).map(z=>({kid:z.dijete_id,od:z.od,do:z.do_||null}));
  const p0=(st&&st[0])||{};
  S.trenerVidiCijene=p0.treneri_vide_cijene!==false;
  S.durations=Array.isArray(p0.trajanja)&&p0.trajanja.length?p0.trajanja.map(Number).sort((a,b)=>a-b):HOURS.slice();
@@ -872,18 +875,22 @@ const fmMin=x=>String(Math.floor(x/60)%24).padStart(2,'0')+':'+String(x%60).padS
 const ovl=(a,b,F)=>F.reduce((t,f)=>t+Math.max(0,Math.min(b,f.b)-Math.max(a,f.a)),0);
 function paidCost(a,b,F,lim,p1,p2){let pieces=[[a,b]];F.forEach(f=>{pieces=pieces.flatMap(([x,y])=>f.b<=x||f.a>=y?[[x,y]]:[[x,Math.max(x,f.a)],[Math.min(y,f.b),y]].filter(([u,v])=>v>u))});
  return pieces.reduce((c,[x,y])=>c+Math.max(0,Math.min(y,lim)-x)/60*p1+Math.max(0,y-Math.max(x,lim))/60*p2,0)}
+async function loadManual(){const l=await q(sb.rpc('tereni_rucno_lista',{p_od:'2000-01-01',p_do:'2100-12-31'})).catch(()=>null);return l?l.map(m=>({id:m.id,cid:m.teren_id,date:m.datum,from:String(m.od).slice(0,5),to:String(m.do_).slice(0,5),note:m.napomena||'',lim:m.granica?String(m.granica).slice(0,5):'',p1:nn(m.cijena_prije),p2:nn(m.cijena_poslije)})):null}
 function courtCalc(es){
- const res={},byCD=groupBy(es.filter(e=>e.courtId),e=>e.courtId+'|'+e.date),FR=groupBy(S.free||[],f=>f.cid+'|'+f.date);
- Object.entries(byCD).forEach(([k,l])=>{const cid=k.split('|')[0],date=k.split('|')[1];const R0=res[cid]=res[cid]||{min1:0,min2:0,cost:0,freeMin:0,blocks:[]};
+ const res={},G={},FR=groupBy(S.free||[],f=>f.cid+'|'+f.date),gk=(c,d)=>(G[c+'|'+d]=G[c+'|'+d]||{e:[],m:[]});
+ es.filter(e=>e.courtId).forEach(e=>gk(e.courtId,e.date).e.push(e));
+ (S.manual||[]).filter(m=>m.date.startsWith(month)).forEach(m=>gk(m.cid,m.date).m.push(m));
+ Object.entries(G).forEach(([k,o])=>{const cid=k.split('|')[0],date=k.split('|')[1];const R0=res[cid]=res[cid]||{min1:0,min2:0,cost:0,freeMin:0,blocks:[]};
   const iv=[],F=[...(FR[k]||[])];
-  sessions(l).forEach(g=>{const e=g[0];
-   if(e.from&&e.to){let a=tMin(e.from),b=tMin(e.to);if(b<=a)b+=1440;iv.push({a,b,g});if(g.every(x=>x.cFree))F.push({a,b})}
-   else{const free=g.every(x=>x.cFree),m=Math.round(e.hours*60),c=free?0:m/60*(e.cP1||0);R0.min1+=m;R0.cost+=c;if(free)R0.freeMin+=m;R0.blocks.push({cid,date,from:'',to:'',min1:m,min2:0,cost:c,free,freeMin:free?m:0,tr:[e.trainerId],kids:g.length,ents:g,noTime:true,p1:e.cP1||0,p2:e.cP2||0,lim:e.cG||'16:00'})}});
-  iv.sort((x,y)=>x.a-y.a);const M=[];iv.forEach(v=>{const c=M[M.length-1];if(c&&v.a<c.b){c.b=Math.max(c.b,v.b);c.gs.push(v.g)}else M.push({a:v.a,b:v.b,gs:[v.g]})});
-  M.forEach(m=>{const e=m.gs[0][0],L=e.cG?tMin(e.cG):960,p1=e.cP1||0,p2=e.cP2||0;
+  sessions(o.e).forEach(g=>{const e=g[0];
+   if(e.from&&e.to){let a=tMin(e.from),b=tMin(e.to);if(b<=a)b+=1440;iv.push({a,b,g,m:null,L:e.cG?tMin(e.cG):960,p1:e.cP1||0,p2:e.cP2||0,lim:e.cG||'16:00'});if(g.every(x=>x.cFree))F.push({a,b})}
+   else{const free=g.every(x=>x.cFree),m=Math.round(e.hours*60),c=free?0:m/60*(e.cP1||0);R0.min1+=m;R0.cost+=c;if(free)R0.freeMin+=m;R0.blocks.push({key:e.id,cid,date,from:'',to:'',min1:m,min2:0,cost:c,free,freeMin:free?m:0,tr:[e.trainerId],kids:g.length,ents:g,man:[],noTime:true,p1:e.cP1||0,p2:e.cP2||0,lim:e.cG||'16:00'})}});
+  o.m.forEach(m=>iv.push({a:tMin(m.from),b:tMin(m.to),g:null,m,L:m.lim?tMin(m.lim):960,p1:m.p1||0,p2:m.p2||0,lim:m.lim||'16:00'}));
+  iv.sort((x,y)=>x.a-y.a);const M=[];iv.forEach(v=>{const c=M[M.length-1];if(c&&v.a<c.b){c.b=Math.max(c.b,v.b);c.vs.push(v)}else M.push({a:v.a,b:v.b,vs:[v]})});
+  M.forEach(m=>{const v0=m.vs.find(v=>v.g)||m.vs[0],L=v0.L,p1=v0.p1,p2=v0.p2,ents=m.vs.filter(v=>v.g).flatMap(v=>v.g),man=m.vs.filter(v=>v.m).map(v=>v.m);
    const m1=Math.max(0,Math.min(m.b,L)-m.a),m2=Math.max(0,m.b-Math.max(m.a,L)),fm=ovl(m.a,m.b,F),c=paidCost(m.a,m.b,F,L,p1,p2);
    R0.min1+=m1;R0.min2+=m2;R0.cost+=c;R0.freeMin+=fm;
-   R0.blocks.push({cid,date,a:m.a,b:m.b,from:fmMin(m.a),to:fmMin(m.b),min1:m1,min2:m2,cost:c,freeMin:fm,free:fm>=m.b-m.a,F,L,p1,p2,lim:e.cG||'16:00',tr:[...new Set(m.gs.map(g=>g[0].trainerId))],kids:new Set(m.gs.flat().map(x=>x.childId)).size,ents:m.gs.flat()})});
+   R0.blocks.push({key:(ents[0]||man[0]).id,cid,date,a:m.a,b:m.b,from:fmMin(m.a),to:fmMin(m.b),min1:m1,min2:m2,cost:c,freeMin:fm,free:fm>=m.b-m.a,F,L,p1,p2,lim:v0.lim,tr:[...new Set(ents.map(e=>e.trainerId))],kids:new Set(ents.map(x=>x.childId)).size,ents,man})});
  });
  Object.values(res).forEach(r=>{r.cost=Math.round(r.cost*100)/100;r.blocks.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from))});
  return res}
@@ -903,20 +910,22 @@ function courtsReport(){
  if(noC.length)h+=`<button class="row nocourt" data-act="tbez"><div class="grow"><div class="t">Bez terena</div><div class="s">${termTxt(noC.length)} · ne ulaze u trošak</div></div><span class="amt" style="color:#8a5300">Rasporedi</span>${I.chev}</button>`;
  h+=`</div><div class="wleg" style="margin-top:6px"><span><b class="lg2"></b>prije granice</span><span><b class="lg1"></b>poslije granice</span></div>`;
  return h}
-let TCAL={k:'',d:null};
-V.tdet=()=>{const es=S.entries.filter(e=>e.date.startsWith(month)),r=courtCalc(es)[TID];
+let TCAL={k:'',d:null},TAPC=null;
+async function taCount(){const od=$('#ta_d')&&$('#ta_d').value,el=$('#ta_n');if(!od||!el)return;el.textContent='Brojim termine…';
+ try{const n=await q(sb.rpc('primijeni_cijene_terena',{p_teren:TAPC,p_od:od,p_samo_broj:true}));if($('#ta_n')){$('#ta_n').textContent=n?`Svi termini na ovom terenu od tog datuma dobiju ove cijene. Mijenja se ${termTxt(n)}.`:'Nema termina od tog datuma.';$('#ta_b').textContent=n?`Primijeni na ${termTxt(n)}`:'Primijeni'}}catch(e){el.textContent=errText(e)}}
+V.tdet=()=>{const es=S.entries.filter(e=>e.date.startsWith(month)),r=courtCalc(es)[TID]||{min1:0,min2:0,cost:0,freeMin:0,blocks:[]};
  let h=`<div class="bar sub"><button class="back" data-act="back">${I.left}Tereni</button><input type="month" class="mth" data-change="month" value="${month}"></div><h2>${esc(courtName(TID))}</h2>`;
- if(!r)return h+`<div class="empty">Nema termina na ovom terenu u ${monthLabel(month)}.</div>`;
  h+=`<div class="kpis k2"><div class="kpi"><span>Sati · termina</span><b>${hMin(r.min1+r.min2)} · ${r.blocks.length}</b></div><div class="kpi"><span>Za platiti</span><b>${km(r.cost)}</b></div></div>`;
  const bd=groupBy(r.blocks,x=>x.date),days=Object.keys(bd).sort();
- if(TCAL.k!==TID+month){TCAL.k=TID+month;TCAL.d=days.includes(today())?today():days[days.length-1]}
+ if(TCAL.k!==TID+month){TCAL.k=TID+month;TCAL.d=days.includes(today())?today():days.length?days[days.length-1]:(today().startsWith(month)?today():month+'-01')}
  const [y,mo]=month.split('-').map(Number),n=new Date(y,mo,0).getDate(),first=(new Date(y,mo-1,1).getDay()+6)%7;
  h+='<div class="wcal">'+['Pon','Uto','Sri','Čet','Pet','Sub','Ned'].map(x=>`<div class="wcw">${x}</div>`).join('')+'<div class="wce"></div>'.repeat(first);
  for(let d=1;d<=n;d++){const ds=`${month}-${String(d).padStart(2,'0')}`,l=bd[ds]||[],m=sum(l,x=>x.min1+x.min2),allFree=l.length&&l.every(x=>x.free),someFree=l.some(x=>x.freeMin>0);
   h+=`<button class="wcd${l.length?(allFree?' fr':' tr'):''}${ds===today()?' td':''}${ds===TCAL.d?' sel':''}" data-act="tcday" data-d="${ds}">${d}${l.length?`<small>${hShort(m)}</small>`:''}${someFree&&!allFree?'<i class="fi"></i>':''}</button>`}
  h+=`</div><div class="wleg"><span><b class="lg1"></b>plaćeni termini</span><span><b class="lg5"></b>besplatno</span><span><b class="lg6"></b>dio besplatan</span><span><b class="lg4"></b>danas</span></div>`;
  TBLK=r.blocks;const dl=bd[TCAL.d]||[];
- if(TCAL.d)h+=`<div class="dayhead"><span>${fmtDay(TCAL.d)}</span><span>${dl.length?hMin(sum(dl,x=>x.min1+x.min2))+' · '+km(Math.round(sum(dl,x=>x.cost)*100)/100):''}</span></div>`+(dl.length?`<div class="rows">`+dl.map(b=>`<button class="row" data-act="tblock" data-i="${r.blocks.indexOf(b)}"><div class="grow"><div class="t">${b.from?b.from+'–'+b.to:'<span class="muted">bez vremena</span>'}${blockTag(b)}</div><div class="s">${b.tr.map(t=>esc(trName(t).split(' ')[0])).join(', ')} · ${kidsN(b.kids)}</div></div><span class="amt">${km(Math.round(b.cost*100)/100)}</span>${I.chev}</button>`).join('')+`</div>`:`<div class="empty" style="padding:14px">Nema termina na ovom terenu.</div>`);
+ if(TCAL.d)h+=`<div class="dayhead"><span>${fmtDay(TCAL.d)}</span><span>${dl.length?hMin(sum(dl,x=>x.min1+x.min2))+' · '+km(Math.round(sum(dl,x=>x.cost)*100)/100):''}</span></div>`+(dl.length?`<div class="rows">`+dl.map(b=>`<button class="row" data-act="tblock" data-i="${r.blocks.indexOf(b)}"><div class="grow"><div class="t">${b.from?b.from+'–'+b.to:'<span class="muted">bez vremena</span>'}${blockTag(b)}${b.man.length?' <span class="frtag mtag">ručno</span>':''}</div><div class="s">${b.ents.length?b.tr.map(t=>esc(trName(t).split(' ')[0])).join(', ')+' · '+kidsN(b.kids):esc(b.man.map(m=>m.note).filter(Boolean).join(' · ')||'Ručni termin')}</div></div><span class="amt">${km(Math.round(b.cost*100)/100)}</span>${I.chev}</button>`).join('')+`</div>`:`<div class="empty" style="padding:14px">Nema termina na ovom terenu.</div>`);
+ h+=`<button class="btn ghost" data-act="tmadd" style="margin-top:8px">+ Dodaj termin ručno</button>`;
  return h};
 V.tbez=()=>{const es=S.entries.filter(e=>e.date.startsWith(month)&&!e.courtId),ss=sessions(es).sort((a,b)=>a[0].date.localeCompare(b[0].date)||(a[0].from||'').localeCompare(b[0].from||''));
  const cs=active(S.courts||[]);
@@ -1056,7 +1065,7 @@ V.postavke=()=>{
   <p class="hint">Cijena je u KM po satu. Nova cijena važi samo za nove unose – već uneseni treninzi zadržavaju cijenu s kojom su sačuvani.</p>`);
  h+=sec('postavke','trajanja','Ponuđena trajanja („Koliko sati?“)',DUR().length+'',()=>`<div class="rows" style="padding:12px"><div class="durs">${DUR().map((v,i)=>`<span class="dchip"><button data-act="dedit" data-i="${i}">${durText(v)}</button><button class="dx" data-act="ddel" data-i="${i}" aria-label="Obriši">✕</button></span>`).join('')}</div>
   <button class="btn" data-act="dadd">+ Dodaj trajanje</button></div><p class="hint">Tap na trajanje ga mijenja. Opcije se same poredaju od najkraćeg do najdužeg. Već uneseni treninzi se ne mijenjaju.</p>`);
- if(S.courtsOk)h+=sec('postavke','tereni','Tereni',active(S.courts).length+'',()=>`<div class="rows set">`+active(S.courts).map(c=>`<div class="item"><div class="trow" style="grid-template-columns:1fr auto;align-items:end"><label>Naziv terena<input data-change="tcf" data-f="naziv" data-id="${c.id}" value="${esc(c.name)}"></label><button class="xbtn" data-act="tcrm" data-id="${c.id}" aria-label="Ukloni">✕</button></div><div class="g3c"><label>Granica<input type="time" data-change="tcf" data-f="granica" data-id="${c.id}" value="${c.lim}"></label><label>Prije (KM/h)<input inputmode="decimal" data-change="tcf" data-f="prije" data-id="${c.id}" value="${c.p1!=null?num(c.p1):''}"></label><label>Poslije (KM/h)<input inputmode="decimal" data-change="tcf" data-f="poslije" data-id="${c.id}" value="${c.p2!=null?num(c.p2):''}"></label></div></div>`).join('')+`<button class="addbtn" data-act="tcadd">+ Dodaj teren</button></div><p class="hint">Cijene su u KM po satu: prije i poslije granice (npr. 16:00). Termin koji prelazi granicu se dijeli. Nova cijena važi samo za nove termine.</p>`);
+ if(S.courtsOk)h+=sec('postavke','tereni','Tereni',active(S.courts).length+'',()=>`<div class="rows set">`+active(S.courts).map(c=>`<div class="item"><div class="trow" style="grid-template-columns:1fr auto;align-items:end"><label>Naziv terena<input data-change="tcf" data-f="naziv" data-id="${c.id}" value="${esc(c.name)}"></label><button class="xbtn" data-act="tcrm" data-id="${c.id}" aria-label="Ukloni">✕</button></div><div class="g3c"><label>Granica<input type="time" data-change="tcf" data-f="granica" data-id="${c.id}" value="${c.lim}"></label><label>Prije (KM/h)<input inputmode="decimal" data-change="tcf" data-f="prije" data-id="${c.id}" value="${c.p1!=null?num(c.p1):''}"></label><label>Poslije (KM/h)<input inputmode="decimal" data-change="tcf" data-f="poslije" data-id="${c.id}" value="${c.p2!=null?num(c.p2):''}"></label></div><button class="linkbtn" data-act="tapply" data-id="${c.id}">Primijeni ove cijene na starije termine…</button></div>`).join('')+`<button class="addbtn" data-act="tcadd">+ Dodaj teren</button></div><p class="hint">Cijene su u KM po satu: prije i poslije granice (npr. 16:00). Termin koji prelazi granicu se dijeli. Nova cijena važi samo za nove termine.</p>`);
  h+=sec('postavke','djeca','Djeca',active(S.children).length+'',()=>`${sbox(`<input id="cq" class="search" type="search" placeholder="Traži dijete…" autocomplete="off" value="${esc(CQ)}">`,'cq')}<div class="rows set">`+active(S.children).sort(byName).map(c=>`<button class="row ckrow citem" data-act="kidpage" data-id="${c.id}" data-n="${esc(norm(c.name))}"><div class="grow t">${esc(c.name)}${pausedNow(c.id)?' <span class="tag pz">pauza</span>':''}${c.free?' <span class="frtag">besplatno</span>':''}</div><span class="cic ${c.email?'on':''}">${CH.email.ic}</span><span class="cic ${c.phone?'on':''}"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span>${I.chev}</button>`).join('')+`<button class="addbtn" data-act="cadd">+ Dodaj dijete</button><button class="addbtn" data-act="imp" style="border-top:1px solid var(--line)">⇪ Uvezi djecu iz Excela / Google Sheets</button><button class="addbtn" data-act="kidexp" style="border-top:1px solid var(--line)">⇩ Izvezi svu djecu u Excel</button></div>`);
  const staff=active(S.trainers).filter(t=>t.role!=='superadmin');
  h+=sec('postavke','treneri','Treneri i uprava',staff.length+'',()=>`<div class="rows set">`+staff.map(t=>`<button class="row" data-act="trnpage" data-id="${t.id}"><div class="grow"><div class="t">${esc(t.name)}</div><div class="s">${t.role==='superadmin'?'Superadmin':t.role==='direktor'?'Direktor':'Trener'}${t.email?' · '+esc(t.email):''}</div></div>${I.chev}</button>`).join('')+`<button class="addbtn" data-act="radd">+ Dodaj trenera</button></div>`);
@@ -1099,19 +1108,38 @@ V.trn=()=>{const t=S.trainers.find(x=>x.id===TRNID);if(!t){view='pset';PSET='tre
  <button class="btn" data-act="rpass" data-id="${t.id}">Promijeni lozinku</button>
  ${self?'':`<button class="btn" style="color:${t.archived?'var(--brand)':'var(--danger)'}" data-act="uact" data-id="${t.id}">${t.archived?'Odobri pristup':'Blokiraj pristup'}</button>`}
  ${isDir()?`<button class="btn" data-act="radno" data-id="${t.id}">Radno vrijeme ›</button>`:''}`};
-function freeSet(el,b,a,z,v){const ids=b.ents.map(e=>e.id);
- guard(el,async()=>{await q(sb.rpc('postavi_besplatno_teren',{p_teren:b.cid,p_datum:b.date,p_od:fmMin(a),p_do:fmMin(z),p_besplatno:v}));
-  if(!v&&b.ents.some(e=>e.cFree)){await q(sb.rpc('teren_besplatan',{p_ids:ids,p_besplatno:false}));S.entries.forEach(e=>{if(ids.includes(e.id))e.cFree=false})}
-  S.free=await loadFree()||S.free;afterFree(b,v)})}
-function afterFree(b,v){const id0=b.ents[0].id,y=window.scrollY;render();window.scrollTo(0,y);const nb=TBLK.findIndex(x=>x.ents.some(e=>e.id===id0));TBI=nb;if(nb>=0)tblockSheet();else closeSheet();toast(v?'Označeno kao besplatno':'Ponovo se naplaćuje')}
+let FQ=Promise.resolve();
+function freeLocal(cid,date,x,y,v){const mine=(S.free||[]).filter(f=>f.cid===cid&&f.date===date);let iv=mine.map(f=>[f.a,f.b]);
+ if(v)iv.push([x,y]);else iv=iv.flatMap(([a,b])=>b<=x||a>=y?[[a,b]]:[[a,x],[y,b]].filter(([u,w])=>w>u));
+ iv.sort((p,r)=>p[0]-r[0]);const m=[];iv.forEach(p=>{const c=m[m.length-1];if(c&&p[0]<=c[1])c[1]=Math.max(c[1],p[1]);else m.push([...p])});
+ S.free=(S.free||[]).filter(f=>!(f.cid===cid&&f.date===date)).concat(m.map(([a,b])=>({cid,date,a,b})))}
+function freeSet(el,b,a,z,v){const ids=b.ents.map(e=>e.id),oldF=(S.free||[]).slice(),oldC=b.ents.map(e=>e.cFree),clr=!v&&b.ents.some(e=>e.cFree);
+ freeLocal(b.cid,b.date,a,z,v);if(clr)b.ents.forEach(e=>e.cFree=false);afterFree(b,v);
+ FQ=FQ.then(async()=>{await q(sb.rpc('postavi_besplatno_teren',{p_teren:b.cid,p_datum:b.date,p_od:fmMin(a),p_do:fmMin(z),p_besplatno:v}));
+  if(clr)await q(sb.rpc('teren_besplatan',{p_ids:ids,p_besplatno:false}))}).catch(async e=>{toast(errText(e));S.free=await loadFree()||oldF;b.ents.forEach((x,i)=>x.cFree=oldC[i]);afterFree(b,null)})}
+function patchSheet(b){const y=window.scrollY;render();window.scrollTo(0,y);const nb=TBLK.findIndex(x=>x.ents.some(e=>e.id===b.key)||x.man.some(m=>m.id===b.key));if(nb<0)return;TBI=nb;const n=TBLK[nb];
+ const c=$('#tb_cost');if(c)c.textContent=km(Math.round(n.cost*100)/100);blockHours(n).forEach(x=>{const e=$('#tb_h'+x.i);if(e)e.textContent=x.free?'besplatno':km(Math.round(x.cost*100)/100)})}
+function afterFree(b,v){const id0=b.key,y=window.scrollY;render();window.scrollTo(0,y);const nb=TBLK.findIndex(x=>x.ents.some(e=>e.id===id0)||x.man.some(m=>m.id===id0));TBI=nb;if(nb>=0)tblockSheet();else closeSheet();if(v!=null)toast(v?'Označeno kao besplatno':'Ponovo se naplaćuje')}
+function manualSheet(m){const d=m||{date:TCAL.d||today(),from:'',to:'',note:''};
+ openSheet(`<p class="sh-title">${m?'Uredi ručni termin':'Ručni termin'} · ${esc(courtName(TID))}</p><div class="ef">
+  <label>Datum<input type="date" id="tm_d" value="${d.date}"></label>
+  <div class="g2"><label>Od<input type="time" id="tm_f" value="${d.from}"></label><label>Do<input type="time" id="tm_t" value="${d.to}"></label></div>
+  <label>Napomena<input id="tm_n" value="${esc(d.note)}" placeholder="npr. rezervisan, djeca nisu došla"></label></div>
+  <p class="hint">Plaća se po cijeni terena${m?'':' (trenutna cijena se zapamti za ovaj termin)'}. Ako se preklapa s treningom, isto vrijeme se ne plaća dvaput.</p>
+  <button class="btn big ok" data-act="tmsave" ${m?`data-id="${m.id}"`:''}>Sačuvaj</button>
+  ${m?`<button class="btn ghost" data-act="tmdel" data-id="${m.id}" style="color:var(--danger)">Obriši termin</button>`:''}<button class="btn ghost" data-act="close">Otkaži</button>`)}
+const pNum=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0?Math.round(x*100)/100:null};
 function tblockSheet(){const b=TBLK[TBI];if(!b)return;const kids=[...new Set(b.ents.map(e=>e.childId))].map(id=>child(id).name.split(' ').map((w,i)=>i?w[0]+'.':w).join(' '));
  const hs=blockHours(b),sw=(on,act,extra,lbl)=>`<button class="swt ${on?'on':''}" data-act="${act}" ${extra} role="switch" aria-checked="${on}" aria-label="${lbl}"><i></i></button>`;
  openSheet(`<p class="sh-title" style="margin-bottom:2px">${esc(courtName(b.cid))} · ${fmtDate(b.date).slice(0,6)} ${b.from?b.from+'–'+b.to:'(bez vremena)'}</p>
-  <p class="muted" style="margin:0 0 10px;font-size:13px">${b.tr.map(t=>esc(trName(t))).join(', ')} · ${kidsN(kids.length)}: ${kids.map(esc).join(', ')}</p>
-  <div class="kpis k2"><div class="kpi"><span>Sati${b.freeMin?' · besplatno':''}</span><b>${hMin(b.min1+b.min2)}${b.freeMin?' · '+hMin(b.freeMin):''}</b></div><div class="kpi"><span>Za platiti</span><b>${km(Math.round(b.cost*100)/100)}</b></div></div>
-  ${hs.length?`<p class="muted" style="margin:12px 0 0;font-size:13px">Označi besplatne sate</p>`+hs.map(x=>`<div class="card swcard hrow ${x.free?'fr':''}" style="margin-top:6px"><div class="swrow"><div class="grow"><div class="t"><b>${x.i}. sat</b> · ${fmMin(x.a)}–${fmMin(x.b)}</div><div class="s">${x.free?'besplatno':km(Math.round(x.cost*100)/100)}</div></div>${sw(x.free,'tbhour',`data-i="${x.i}"`,x.i+'. sat besplatan')}</div></div>`).join(''):''}
+  <p class="muted" style="margin:0 0 10px;font-size:13px">${b.ents.length?`${b.tr.map(t=>esc(trName(t))).join(', ')} · ${kidsN(kids.length)}: ${kids.map(esc).join(', ')}`:'Ručni termin – bez treninga'}</p>
+  ${b.man.map(m=>`<button class="card mrow" data-act="tmedit" data-id="${m.id}"><span class="frtag mtag">ručno</span> ${m.from}–${m.to}${m.note?' · '+esc(m.note):''}<span class="mchev">Uredi ›</span></button>`).join('')}
+  <div class="kpis k2"><div class="kpi"><span>Sati${b.freeMin?' · besplatno':''}</span><b>${hMin(b.min1+b.min2)}${b.freeMin?' · '+hMin(b.freeMin):''}</b></div><div class="kpi"><span>Za platiti</span><b id="tb_cost">${km(Math.round(b.cost*100)/100)}</b></div></div>
+  ${hs.length?`<p class="muted" style="margin:12px 0 0;font-size:13px">Označi besplatne sate</p>`+hs.map(x=>`<div class="card swcard hrow ${x.free?'fr':''}" style="margin-top:6px"><div class="swrow"><div class="grow"><div class="t"><b>${x.i}. sat</b> · ${fmMin(x.a)}–${fmMin(x.b)}</div><div class="s" id="tb_h${x.i}">${x.free?'besplatno':km(Math.round(x.cost*100)/100)}</div></div>${sw(x.free,'tbhour',`data-i="${x.i}"`,x.i+'. sat besplatan')}</div></div>`).join(''):''}
   <div class="card swcard" style="margin-top:${hs.length?12:10}px"><div class="swrow"><div class="grow"><div class="t">${hs.length?'Cijeli termin besplatan':'Teren besplatan'}</div>${hs.length?'':`<div class="s">${b.free?'Klub ne plaća ovaj termin terenu':'Termin se naplaćuje po cijeni terena'}</div>`}</div>${sw(b.free,'tbfree','',hs.length?'Cijeli termin besplatan':'Teren besplatan')}</div></div>
-  <p class="hint">Odnosi se samo na trošak terena – treninzi djece se naplaćuju kao i do sada.</p>
+  <p class="muted" style="margin:14px 0 2px;font-size:13px">Cijena terena za ovaj termin</p>
+  <div class="ef">${b.noTime?`<label>Cijena (KM/h)<input id="tp1" inputmode="decimal" data-change="tbprice" value="${num(b.p1)}"></label>`:`<div class="g2"><label>Prije ${b.lim} (KM/h)<input id="tp1" inputmode="decimal" data-change="tbprice" value="${num(b.p1)}"></label><label>Poslije ${b.lim} (KM/h)<input id="tp2" inputmode="decimal" data-change="tbprice" value="${num(b.p2)}"></label></div>`}</div>
+  <p class="hint">Cijena i besplatni sati se odnose samo na trošak terena – treninzi djece se naplaćuju kao i do sada.</p>
   <button class="btn ghost" data-act="close">Zatvori</button>`)}
 function durSheet(i){const v=i==null?1:DUR()[i];const m=Math.round(v*60),hh=Math.floor(m/60),mm=m%60;
  openSheet(`<p class="sh-title">${i==null?'Novo trajanje':'Promijeni trajanje'}</p><div class="g2"><label>Sati<select id="du_h">${Array.from({length:9},(_,k)=>`<option ${k===hh?'selected':''}>${k}</option>`).join('')}</select></label><label>Minute<select id="du_m">${Array.from({length:12},(_,k)=>k*5).map(k=>`<option ${k===mm?'selected':''}>${k}</option>`).join('')}</select></label></div>
@@ -1377,10 +1405,21 @@ const A={
  rmode:d=>{RPT.mode=d.v;render(true)},
  tdet:d=>{TID=d.id;view='tdet';render(true)},
  tblock:d=>{TBI=+d.i;tblockSheet()},
+ tmadd:()=>manualSheet(null),
+ tmedit:d=>{const m=(S.manual||[]).find(x=>x.id===d.id);if(m)manualSheet(m)},
+ tmsave:(d,el)=>{const dt=$('#tm_d').value,f=$('#tm_f').value,t=$('#tm_t').value,n=$('#tm_n').value;
+   if(!dt||!f||!t)return toast('Upiši datum, početak i kraj');if(t<=f)return toast('Kraj mora biti poslije početka');
+   guard(el,async()=>{await q(sb.rpc('postavi_rucni_termin',{p_id:d.id||null,p_teren:TID,p_datum:dt,p_od:f,p_do:t,p_napomena:n}));S.manual=await loadManual()||S.manual;
+     closeSheet();if(dt.startsWith(month))TCAL.d=dt;const y=window.scrollY;render();window.scrollTo(0,y);toast(d.id?'Termin izmijenjen':'Termin dodan')})},
+ tmdel:d=>confirmYN('Obrisati ručni termin?','Termin se briše i ne ulazi više u trošak terena.',async()=>{await q(sb.rpc('obrisi_rucni_termin',{p_id:d.id}));S.manual=(S.manual||[]).filter(x=>x.id!==d.id);closeSheet();render();toast('Termin obrisan')},true),
+ tapply:d=>{const c=(S.courts||[]).find(x=>x.id===d.id);if(!c)return;TAPC=c.id;
+   openSheet(`<p class="sh-title">Nove cijene za starije termine</p><p class="muted" style="margin-top:0">${esc(c.name)} · ${num(c.p1||0)} / ${num(c.p2||0)} KM/h (granica ${c.lim})</p><div class="ef"><label>Od datuma<input type="date" id="ta_d" data-change="tacount" value="${month}-01"></label></div><p class="hint" id="ta_n">Brojim termine…</p><button class="btn big ok" data-act="tapplygo" id="ta_b">Primijeni</button><button class="btn ghost" data-act="close">Otkaži</button>`);taCount()},
+ tapplygo:(d,el)=>{const od=$('#ta_d').value;if(!od)return toast('Izaberi datum');guard(el,async()=>{const n=await q(sb.rpc('primijeni_cijene_terena',{p_teren:TAPC,p_od:od,p_samo_broj:false}));
+   const mn=await loadManual();if(mn)S.manual=mn;closeSheet();await refresh();toast(`Nove cijene primijenjene na ${termTxt(n)}`)})},
  tcday:d=>{TCAL.d=d.d;const y=window.scrollY;render();window.scrollTo(0,y)},
  tbhour:(d,el)=>{const b=TBLK[TBI];if(!b)return;const hs=blockHours(b),x=hs.find(z=>z.i===+d.i);if(!x)return;freeSet(el,b,x.a,x.b,!x.free)},
  tbfree:(d,el)=>{const b=TBLK[TBI];if(!b)return;const v=!b.free;
-   if(b.noTime){const ids=b.ents.map(e=>e.id);guard(el,async()=>{await q(sb.rpc('teren_besplatan',{p_ids:ids,p_besplatno:v}));S.entries.forEach(e=>{if(ids.includes(e.id))e.cFree=v});afterFree(b,v)});return}
+   if(b.noTime){const ids=b.ents.map(e=>e.id),set=x=>S.entries.forEach(e=>{if(ids.includes(e.id))e.cFree=x});set(v);afterFree(b,v);FQ=FQ.then(()=>q(sb.rpc('teren_besplatan',{p_ids:ids,p_besplatno:v}))).catch(e=>{toast(errText(e));set(!v);afterFree(b,null)});return}
    freeSet(el,b,b.a,b.b,v)},
  tbez:()=>{view='tbez';render(true)},
  tasgn:(d,el)=>{const ids=d.tr?TBEZ.filter(g=>g[0].trainerId===d.tr).flat().map(e=>e.id):(TBEZ[+d.i]||[]).map(e=>e.id);if(!ids.length)return;
@@ -1521,6 +1560,11 @@ const C={
  tt:t=>{W.tTo=t.value;W.tFrom=t.value?addMin(t.value,-W.hours*60):'';const o=$('#tf');if(o)o.value=W.tFrom},
  tname:t=>{const x=type(t.dataset.id);const v=t.value.trim();if(x&&v){x.name=v;upd('vrste_treninga',x.id,{naziv:v},'Sačuvano')}else if(x)t.value=x.name},
  tprice:t=>{const x=type(t.dataset.id);const p=parseFloat(t.value.replace(',','.'));if(x&&p>=0){x.price=r2(p);t.value=num(x.price);upd('vrste_treninga',x.id,{cijena_po_satu:x.price},'Cijena sačuvana')}else if(x)t.value=num(x.price)},
+ tacount:()=>taCount(),
+ tbprice:()=>{const b=TBLK[TBI];if(!b)return;const p1=pNum($('#tp1').value),p2=b.noTime?p1:pNum($('#tp2').value);if(p1==null||p2==null)return toast('Neispravna cijena');
+   if(p1===b.p1&&p2===b.p2)return;const old=[b.ents.map(e=>[e.cP1,e.cP2]),b.man.map(m=>[m.p1,m.p2])];
+   b.ents.forEach(e=>{e.cP1=p1;e.cP2=p2});b.man.forEach(m=>{m.p1=p1;m.p2=p2});patchSheet(b);toast('Cijena termina promijenjena');
+   FQ=FQ.then(()=>q(sb.rpc('cijena_termina',{p_treninzi:b.ents.map(e=>e.id),p_rucni:b.man.map(m=>m.id),p_prije:p1,p_poslije:p2}))).catch(e=>{toast(errText(e));b.ents.forEach((x,i)=>{[x.cP1,x.cP2]=old[0][i]});b.man.forEach((x,i)=>{[x.p1,x.p2]=old[1][i]});afterFree(b,null)})},
  tcf:t=>{const c=S.courts.find(x=>x.id===t.dataset.id);if(!c)return;const f=t.dataset.f;let v=t.value.trim();const p={p_id:c.id,p_naziv:null,p_granica:null,p_prije:null,p_poslije:null,p_aktivno:null};
    if(f==='naziv'){if(!v){t.value=c.name;return}p.p_naziv=v}else if(f==='granica'){if(!/^\d\d:\d\d/.test(v)){t.value=c.lim;return}p.p_granica=v}else{const n=Number(v.replace(',','.'));if(v===''||!isFinite(n)||n<0){toast('Upišite cijenu, npr. 30');t.value=f==='prije'?num(c.p1||0):num(c.p2||0);return}p[f==='prije'?'p_prije':'p_poslije']=n}
    q(sb.rpc('postavi_teren',p)).then(r=>{Object.assign(c,mapCourt(r));toast('Sačuvano')}).catch(e=>toast(errText(e)))},
