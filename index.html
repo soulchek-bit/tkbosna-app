@@ -792,12 +792,12 @@ V.unos=()=>{
 V.moji=()=>{
  const es=visible().filter(e=>e.date.startsWith(month));
  let h=`<div class="bar"><h2>Moji unosi</h2><input type="month" class="mth" data-change="month" value="${month}"></div>`;
- h+=`<div class="kpis"><div class="kpi"><span>Treninga</span><b>${es.length}</b></div><div class="kpi"><span>Sati</span><b>${num(sum(es,e=>e.hours))}</b></div><div class="kpi"><span>Djece</span><b>${new Set(es.map(e=>e.childId)).size}</b></div></div>`;
+ h+=`<div class="kpis"><div class="kpi"><span>Termina</span><b>${sessions(es).length}</b></div><div class="kpi"><span>Sati</span><b>${hMin(courtMin(es))}</b></div><div class="kpi"><span>Djece</span><b>${new Set(es.map(e=>e.childId)).size}</b></div></div>`;
  if(!es.length)return h+`<div class="empty">Nema unosa za ${monthLabel(month)}.</div>`;
  const days=groupBy(es,e=>e.date);
  Object.keys(days).sort().reverse().forEach(d=>{
-  const list=days[d].sort((a,b)=>b.ts-a.ts);
-  h+=`<div class="dayhead"><span>${fmtDay(d)}</span><span class="muted">${SP()?km(sum(list,e=>e.amount)):hrs(sum(list,e=>e.hours))}</span></div><div class="rows">`;
+  const list=days[d].sort(byTime);
+  h+=`<div class="dayhead"><span>${fmtDay(d)}</span><span class="muted">${hMin(courtMin(list))}${SP()?' · '+km(sum(list,e=>e.amount)):''}</span></div><div class="rows">`;
   list.forEach(e=>{const tdy=new Date(e.ts).toDateString()===new Date().toDateString();
    h+=`<div class="row"><span class="dot" style="--c:${typeColor(e)}"></span><div class="grow"><div class="t">${esc(child(e.childId).name)}</div><div class="s">${esc(e.typeName)} · ${hrs(e.hours)}${e.from?' · '+tRange(e):''}</div></div>${SP()?`<span class="amt">${km(e.amount)}</span>`:''}${tdy?`<button class="xbtn" data-act="del" data-id="${e.id}">Poništi</button>`:''}</div>`});
   h+='</div>';
