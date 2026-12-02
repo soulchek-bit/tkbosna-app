@@ -585,7 +585,7 @@ async function loadMonth(force){
  const[y,m]=month.split('-').map(Number);
  const r=await q(sb.rpc('treninzi_lista',{od:month+'-01',do_:iso(new Date(y,m,0))}));
  S.entries=r.map(mapE);loadedMonth=month;
- if(!isDir()){const[y,m]=month.split('-').map(Number);const hp=await q(sb.rpc('pomocni_termini',{od:month+'-01',do_:iso(new Date(y,m,0))})).catch(()=>null);S.helpEntries=(hp||[]).map(mapE)}
+ if(!isDir()){const[y,m]=month.split('-').map(Number);S.helpErr=false;const hp=await q(sb.rpc('pomocni_termini',{od:month+'-01',do_:iso(new Date(y,m,0))})).catch(e=>{console.error(e);S.helpErr=true;return null});S.helpEntries=(hp||[]).map(mapE)}
  await loadPay();
  await loadWork();
 }
@@ -797,19 +797,26 @@ V.unos=()=>{
 
 /* ---------- MOJI UNOSI (trener) ---------- */
 V.moji=()=>{
- const es=visible().filter(e=>e.date.startsWith(month));
+ const mid=meId(),own=visible().filter(e=>e.date.startsWith(month)),ids=new Set(own.map(e=>e.id));
+ const help=(S.helpEntries||[]).filter(e=>e.date.startsWith(month)&&!ids.has(e.id)&&e.trainerId!==mid);
+ const es=own.concat(help),asMe=l=>l.map(e=>({...e,trainerId:mid}));
  let h=`<div class="bar"><h2>Moji unosi</h2><input type="month" class="mth" data-change="month" value="${month}"></div>`;
- h+=`<div class="kpis"><div class="kpi"><span>Termina</span><b>${sessions(es).length}</b></div><div class="kpi"><span>Sati</span><b>${hMin(courtMin(es))}</b></div><div class="kpi"><span>Djece</span><b>${new Set(es.map(e=>e.childId)).size}</b></div></div>`;
- if(!es.length)return h+`<div class="empty">Nema unosa za ${monthLabel(month)}.</div>`;
- const days=groupBy(es,e=>e.date);
- Object.keys(days).sort().reverse().forEach(d=>{
-  const list=days[d].sort(byTime);
-  h+=`<div class="dayhead"><span>${fmtDay(d)}</span><span class="muted">${hMin(courtMin(list))}${SP()?' · '+km(sum(list,e=>e.amount)):''}</span></div><div class="rows">`;
-  list.forEach(e=>{const tdy=new Date(e.ts).toDateString()===new Date().toDateString();
-   h+=`<div class="row"><span class="dot" style="--c:${typeColor(e)}"></span><div class="grow"><div class="t">${esc(child(e.childId).name)}</div><div class="s">${esc(e.typeName)} · ${hrs(e.hours)}${e.from?' · '+tRange(e):''}</div></div>${SP()?`<span class="amt">${km(e.amount)}</span>`:''}<button class="xbtn ebtn" data-act="tedit" data-id="${e.id}">Uredi</button>${tdy?`<button class="xbtn" data-act="del" data-id="${e.id}">Poništi</button>`:''}</div>`});
-  h+='</div>';
- });
- return h+`<p class="note">Datum i vrijeme svojih treninga možete ispraviti preko „Uredi“. Unose napravljene danas možete i poništiti. Za ostale ispravke javite se upravi.</p>`;
+ h+=`<div class="kpis"><div class="kpi"><span>Termina</span><b>${sessions(es).length}</b></div><div class="kpi"><span>Sati</span><b>${hMin(courtMin(asMe(es)))}</b></div><div class="kpi"><span>Djece</span><b>${new Set(es.map(e=>e.childId)).size}</b></div></div>`;
+ if(S.helpErr)h+=`<div class="wwarn" style="margin-bottom:8px">Termini u kojima ste pomoćni trener nisu učitani. <button data-act="reload">Osvježi</button></div>`;
+ if(CALKEY!=='moji'+month){CALKEY='moji'+month;const ds=[...new Set(es.map(e=>e.date))].sort();CALDAY=ds.includes(today())?today():ds.length?ds[ds.length-1]:(today().startsWith(month)?today():null)}
+ h+=trainCal(es,mid);
+ if(!CALDAY)return h+`<div class="empty">Nema unosa za ${monthLabel(month)}.</div>`;
+ const list=es.filter(e=>e.date===CALDAY).sort((a,b)=>byTime(a,b)||child(a.childId).name.localeCompare(child(b.childId).name,'bs')),mine=list.filter(e=>e.trainerId===mid);
+ h+=`<div class="dayhead"><span>${fmtDay(CALDAY)}</span><span class="muted">${list.length?hMin(courtMin(asMe(list)))+' · '+termTxt(sessions(list).length)+(SP()&&mine.length?' · '+km(sum(mine,e=>e.amount)):''):''}</span></div>`;
+ if(!list.length)return h+`<div class="empty" style="padding:14px">Nema treninga.</div>`;
+ const items=mine.map(e=>({e,k:e.from||'99:99'})).concat((TSESS=sessions(list.filter(e=>e.trainerId!==mid))).map((g,i)=>({g,i,k:g[0].from||'99:99'}))).sort((a,b)=>a.k.localeCompare(b.k)||(a.g?1:0)-(b.g?1:0));
+ h+=`<div class="rows">`;
+ items.forEach(it=>{if(it.g){const e=it.g[0],oth=[e.trainerId,...(e.helpers||[])].filter(i=>i!==mid);
+   h+=`<button class="row" data-act="tsess" data-i="${it.i}"><span class="dot" style="--c:${typeColor(e)}"></span><div class="grow"><div class="t">${e.from?tRange(e):'bez vremena'} <span class="frtag htag">pomoćni</span></div><div class="s">${kidsN(it.g.length)} · ${esc(e.typeName)} · ${hrs(e.hours)}${oth.length?' · sa '+oth.map(i=>esc(firstN(i))).join(', '):''}</div></div>${I.chev}</button>`;return}
+  const e=it.e,tdy=new Date(e.ts).toDateString()===new Date().toDateString(),oth=(e.helpers||[]).filter(i=>i!==mid);
+  h+=`<div class="row"><span class="dot" style="--c:${typeColor(e)}"></span><div class="grow"><div class="t">${esc(child(e.childId).name)}</div><div class="s">${esc(e.typeName)} · ${hrs(e.hours)}${e.from?' · '+tRange(e):''}${oth.length?' · sa '+oth.map(i=>esc(firstN(i))).join(', '):''}</div></div>${SP()?`<span class="amt">${km(e.amount)}</span>`:''}<button class="xbtn ebtn" data-act="tedit" data-id="${e.id}">Uredi</button>${tdy?`<button class="xbtn" data-act="del" data-id="${e.id}">Poništi</button>`:''}</div>`});
+ h+='</div>';
+ return h+`<p class="note">Tapnite dan u kalendaru da vidite njegove treninge. Datum i vrijeme svojih treninga možete ispraviti preko „Uredi“, a unose napravljene danas i poništiti. Treninge u kojima ste pomoćni trener mijenja glavni trener ili uprava.</p>`;
 };
 
 /* ---------- PREGLED (direktor) ---------- */
@@ -883,7 +890,7 @@ let WD=false,radnoTr=null;
 const sessMin=g=>{const e=g[0];if(e.from&&e.to){let m=tMin(e.to)-tMin(e.from);if(m<=0)m+=1440;return m}return Math.round(e.hours*60)};
 function trStats(tr,tid){return{min:courtMin(tid?tr.map(e=>({...e,trainerId:tid})):tr),n:sessions(tr).length,days:new Set(tr.map(e=>e.date)).size}}
 const trEntries=tid=>(tid===meId()&&!isDir()?S.entries.concat(S.helpEntries||[]):S.entries).filter(e=>e.date.startsWith(month)&&(e.trainerId===tid||(e.helpers||[]).includes(tid)));
-function trainCal(tr){
+function trainCal(tr,tid){if(tid)tr=tr.map(e=>({...e,trainerId:tid}));
  const [y,mo]=month.split('-').map(Number),n=new Date(y,mo,0).getDate(),first=(new Date(y,mo-1,1).getDay()+6)%7,ed=groupBy(tr,e=>e.date);
  let h='<div class="wcal">'+['Pon','Uto','Sri','Čet','Pet','Sub','Ned'].map(x=>`<div class="wcw">${x}</div>`).join('')+'<div class="wce"></div>'.repeat(first);
  for(let d=1;d<=n;d++){const ds=`${month}-${String(d).padStart(2,'0')}`,c=courtMin(ed[ds]||[]);
@@ -912,7 +919,7 @@ function trDay(tr){const e1=tr.filter(e=>e.date===CALDAY);if(!CALDAY)return'';co
  return h+`<div class="rows">`+ss.map((g,i)=>{const e=g[0];return `<button class="row" data-act="tsess" data-i="${i}"><div class="grow"><div class="t">${e.from?tRange(e):'<span class="muted">bez vremena</span>'}${e.trainerId!==tid?' <span class="frtag htag">pomoćni</span>':''}${isDir()&&g.some(isLate)?' <span class="frtag ltag">naknadno</span>':''}${isDir()&&g.some(x=>x.trEdit)?' <span class="frtag ltag">izmijenio trener</span>':''}</div><div class="s">${kidsN(g.length)} · ${esc(e.typeName)}${e.courtId?' · '+esc(courtName(e.courtId)):''}${(o=>o.length?' · sa '+o.map(i=>esc(firstN(i))).join(', '):'')([e.trainerId,...(e.helpers||[])].filter(i=>i!==tid))}</div></div><span class="amt">${hMin(sessMin(g))}</span>${I.chev}</button>`}).join('')+`</div>`}
 function trView(tid,back){const tr=trEntries(tid),x=trStats(tr,tid);TVT=tid;
  if(CALKEY!==tid+month){CALKEY=tid+month;const ds=[...new Set(tr.map(e=>e.date))].sort();CALDAY=ds.includes(today())?today():ds.length?ds[ds.length-1]:(today().startsWith(month)?today():null)}
- return `${back}<div class="kpis k2"><div class="kpi"><span>Sati na treninzima</span><b>${hMin(x.min)}</b></div><div class="kpi"><span>Radnih dana · termina</span><b>${x.days} · ${x.n}</b></div></div>`+trainCal(tr)+trDay(tr)}
+ return `${back}<div class="kpis k2"><div class="kpi"><span>Sati na treninzima</span><b>${hMin(x.min)}</b></div><div class="kpi"><span>Radnih dana · termina</span><b>${x.days} · ${x.n}</b></div></div>`+trainCal(tr,tid)+trDay(tr)}
 V.sati=()=>{
  if(!S.radnoUnos)return trView(meId(),`<div class="bar sub"><button class="back" data-act="back">${I.left}Unos</button><input type="month" class="mth" data-change="month" value="${month}"></div><h2>Moji sati na treninzima</h2>`);
  WD=false;const rows=S.work.filter(r=>r.trainerId===meId()&&r.date.startsWith(month));
