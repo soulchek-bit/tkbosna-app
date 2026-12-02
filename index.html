@@ -585,11 +585,11 @@ function feeFor(id,m){const c=S.children.find(x=>x.id===id);if(!c||c.free||pause
  const h=(S.feeHist||[]).filter(r=>r.kid===id).sort((a,b)=>a.od.localeCompare(b.od));
  if(!h.length)return S.fee&&S.fee[id]!=null?S.fee[id]:null;
  let v=null;h.forEach(r=>{if(r.od<=m+'-01')v=r.iznos});return v}
-const QUOTA=9;
+const quotaFor=m=>(S.schoolDays||[]).filter(d=>d.startsWith(m)).length;
 const inSchoolHrs=e=>{const h=S.schoolHrs&&S.schoolHrs[e.date];if(!h||!e.from)return true;const t=e.to||e.from;return e.from<h.do&&t>h.od};
 function charge(id,m,es){
  const fee=feeFor(id,m),tr=es.slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.from||'').localeCompare(b.from||'')||a.ts-b.ts);
- const R={fee,school:fee!=null,used:0,inc:new Set(),why:{},abs:[],exc:[],days:[],extra:0,extraN:0,trSum:sum(tr,e=>e.amount)};
+ const R={fee,school:fee!=null,quota:quotaFor(m),used:0,inc:new Set(),why:{},abs:[],exc:[],days:[],extra:0,extraN:0,trSum:sum(tr,e=>e.amount)};
  if(!R.school){R.extra=R.trSum;R.extraN=tr.filter(e=>!e.exc).length;R.total=r2m(R.extra);return R}
  const td=today(),sd=new Set((S.schoolDays||[]).filter(d=>d.startsWith(m))),ex=new Set((S.excused||[]).filter(x=>x.kid===id).map(x=>x.date)),ev=[];
  const elig=e=>(type(e.typeId)||{}).inSchool!==false&&sd.has(e.date)&&inSchoolHrs(e);
@@ -598,9 +598,10 @@ function charge(id,m,es){
   if(l.some(e=>!e.abs))st='ok';else if(l.some(e=>e.abs&&!e.exc))st='absr';else if(l.length)st='excr';
   else{st=d>td?'future':pausedOn(id,d)?'pause':ex.has(d)?'exc':'abs';if(st==='abs')ev.push({date:d,from:'',abs:true})}
   R.days.push({d,st});if(st==='abs'||st==='absr')R.abs.push(d);if(st==='exc'||st==='excr')R.exc.push(d)});
- tr.forEach(e=>{if(e.exc)return;if(elig(e))ev.push({date:e.date,from:e.from||'',e});else{R.extra+=e.amount;R.extraN++;R.why[e.id]=(type(e.typeId)||{}).inSchool===false?'vrsta':'van'}});
+ const fixed=(c=>c&&catOf(c)==='skola')(S.children.find(x=>x.id===id));R.fixed=fixed;
+ tr.forEach(e=>{if(e.exc)return;if(elig(e))ev.push({date:e.date,from:e.from||'',e});else if(fixed)R.inc.add(e.id);else{R.extra+=e.amount;R.extraN++;R.why[e.id]=(type(e.typeId)||{}).inSchool===false?'vrsta':'van'}});
  ev.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
- ev.forEach(x=>{if(R.used<QUOTA){R.used++;if(!x.abs)R.inc.add(x.e.id)}else if(!x.abs){R.extra+=x.e.amount;R.extraN++;R.why[x.e.id]='preko'}});
+ ev.forEach(x=>{if(R.used<R.quota){R.used++;if(!x.abs)R.inc.add(x.e.id)}else if(!x.abs){if(fixed)R.inc.add(x.e.id);else{R.extra+=x.e.amount;R.extraN++;R.why[x.e.id]='preko'}}});
  R.total=r2m((fee||0)+R.extra);return R}
 const paysOf=(id,m)=>(S.payments||[]).filter(p=>p.kid===id&&p.month===m);
 const entriesOf=(id,m)=>(m===month?S.entries:(S.hist&&S.hist[m])||[]).filter(e=>e.childId===id&&e.date.startsWith(m));
@@ -1109,7 +1110,7 @@ V.djeca=()=>{
  <div class="catf">${[['all','Sve kategorije'],...CATS.map(x=>[x[0],x[1]])].map(x=>`<button class="cchip ${RPT.cat===x[0]?'on':''}" data-act="rcat" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
  <div class="r6030">${sbox(`<input id="rq" class="search" type="search" placeholder="Traži dijete…" autocomplete="off" value="${esc(RPT.q)}">`,'rq')}<button class="fbtn ${RPT.all?'on':''}" data-act="rall">Sva djeca</button></div>`;
  h+=`<div class="rows">`+(list.sort(byName).map(c=>{const l=bc[c.id]||[],B=bal(c.id),pl=payLvl(B);
-  return `<button class="row rkid" data-act="report" data-id="${c.id}" data-n="${esc(norm(c.name))}" ${RPT.q&&!norm(c.name).includes(norm(RPT.q))?'style="display:none"':''}><span class="av ${pl==='1'?'pg1':pl==='2'?'pg2':''}">${esc(initials(c.name))}</span><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${l.length?`${l.length} treninga · ${hrs(sum(l,e=>e.hours))}`:'Nema treninga'}${c.free?' · <span class="frtag">besplatno</span>':' · '+catName(catOf(c)).toLowerCase()}${catOf(c)==='skola'&&B.c.extra>0?' <span class="frtag mtag">provjeri: naplaćeni termini</span>':''}${B.status!=='none'?' '+payTag(B):''}</div></div><span class="amt">${km(B.due)}</span>${I.chev}</button>`}).join('')||`<div class="row"><div class="grow s">${RPT.pay!=='all'?'Nema djece s ovim statusom uplate.':'Nema djece s treninzima u '+monthLabel(month)+'.'}</div></div>`)+`</div>`;
+  return `<button class="row rkid" data-act="report" data-id="${c.id}" data-n="${esc(norm(c.name))}" ${RPT.q&&!norm(c.name).includes(norm(RPT.q))?'style="display:none"':''}><span class="av ${pl==='1'?'pg1':pl==='2'?'pg2':''}">${esc(initials(c.name))}</span><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${l.length?`${l.length} treninga · ${hrs(sum(l,e=>e.hours))}`:'Nema treninga'}${c.free?' · <span class="frtag">besplatno</span>':' · '+catName(catOf(c)).toLowerCase()}${B.status!=='none'?' '+payTag(B):''}</div></div><span class="amt">${km(B.due)}</span>${I.chev}</button>`}).join('')||`<div class="row"><div class="grow s">${RPT.pay!=='all'?'Nema djece s ovim statusom uplate.':'Nema djece s treninzima u '+monthLabel(month)+'.'}</div></div>`)+`</div>`;
  h+=`<button class="btn" data-act="csv">Preuzmi sve unose za ${monthLabel(month)} (Excel / CSV)</button>${S.radnoUnos?`<button class="btn" data-act="wcsv">Preuzmi radno vrijeme za ${monthLabel(month)} (CSV)</button>`:''}`;
  return h+`<p class="note">Krug sa zelenim rubom: djelimično plaćeno · pun zeleni krug: plaćeno. Iznos desno je ukupno za platiti, s prenosom iz ranijih mjeseci.</p>`;
 };
@@ -1124,10 +1125,10 @@ function payBox(B){const sug=Math.max(0,B.rest);
  return h+`</div>`}
 function schoolBox(B){const c=B.c;if(!c.school)return'';
  const L={ok:'prisutan',abs:'odsutan',absr:'odsutan',exc:'opravdano',excr:'opravdano',future:'predstoji',pause:'pauza'};
- if(!c.days.length)return `<div class="card" style="padding:10px 14px;margin-bottom:12px"><b>Škola tenisa</b><div class="s" style="font-size:13px;color:var(--muted)">Za ${monthLabel(month)} nisu označeni dani škole (Postavke → Škola tenisa). Iskorišteno ${c.used} od ${QUOTA}.</div></div>`;
- return `<div class="card" style="padding:10px 12px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Škola tenisa</b><span class="s" style="font-size:13px">iskorišteno ${c.used} od ${QUOTA}</span></div>
+ if(!c.days.length)return `<div class="${c.fixed?'card':'wwarn'}" style="padding:10px 14px;margin-bottom:12px"><b>Škola tenisa</b><div class="s" style="font-size:13px">Za ${monthLabel(month)} nisu označeni dani škole (Postavke → Škola tenisa).${c.fixed?' Cijena je fiksna, pa to ne mijenja iznos.':' Zato nijedan trening nije u cijeni – svi se naplaćuju po cjenovniku.'}</div></div>`
+ return `<div class="card" style="padding:10px 12px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Škola tenisa</b><span class="s" style="font-size:13px">iskorišteno ${c.used} od ${c.quota}</span></div>
   <div class="sdays">${c.days.map(x=>`<button class="sday ${x.st.slice(0,3)}" data-act="sdexc" data-d="${x.d}" ${['abs','exc','absr','excr'].includes(x.st)?'':'disabled'}>${fmtDate(x.d).slice(0,6)}<small>${L[x.st]}</small></button>`).join('')}</div>
-  ${(cc=>cc&&catOf(cc)==='skola'&&c.extra>0?`<div class="wwarn" style="margin:8px 0 0">Dijete je u kategoriji „Samo škola“, a ima ${termTxtN(c.extraN)} za naplatu (${km(c.extra)}). Provjeri.</div>`:'')(child(reportChild))}
+  ${c.fixed?`<div class="s" style="font-size:12px;color:var(--muted);margin-top:6px">Kategorija „Samo škola“: svi treninzi su u fiksnoj cijeni.</div>`:''}
   <div class="s" style="font-size:12px;color:var(--muted);margin-top:6px">Tap na izostanak ga označi kao opravdan – opravdan izostanak ne troši termin. Neopravdan troši.</div></div>`}
 const CATS=[['skola','Samo škola','fiksno'],['kombinovano','Škola + termini','kombinovano'],['termin','Po terminu','cjenovnik']];
 const catOf=c=>c.cat||(S.fee&&S.fee[c.id]!=null&&!c.free?'kombinovano':'termin');
@@ -1145,12 +1146,12 @@ V.izvjestaj=()=>{
  <div class="report"><div class="rp-club">${esc(CFG.club)}</div><h2>Mjesečni izvještaj o treninzima</h2><div class="muted">Period: ${monthLabel(month)}</div>
  <div class="rp-meta"><div><span>Dijete</span><b>${esc(c.name)}</b></div><div><span>Roditelj</span><b>${esc(c.parent||'—')}</b></div><div><span>Broj treninga</span><b>${es.length}</b></div><div><span>Ukupno sati</span><b>${hrs(sum(es,e=>e.hours))}</b></div></div>`;
  const ln=(l,v)=>`<div class="rp-sub"><span>${l}</span><b>${v}</b></div>`;
- const totBlock=(C.fee!=null?ln(`Mjesečni iznos${C.school?` (do ${QUOTA} treninga)`:''}`,km(C.fee)):'')+(C.school?(C.extraN?ln(`Dodatni treninzi (preko ${QUOTA})`,km(C.extra)):''):(C.fee!=null&&es.length?ln('Treninzi',km(C.extra)):''))+
+ const totBlock=(C.fee!=null?ln(`Mjesečni iznos${C.fixed?' (fiksno)':C.school?` (do ${C.quota} treninga)`:''}`,km(C.fee)):'')+(C.school?(C.extraN?ln(`Dodatni treninzi (naplaćuju se)`,km(C.extra)):''):(C.fee!=null&&es.length?ln('Treninzi',km(C.extra)):''))+
   (B.carry>0.004?ln('Dug iz ranijih mjeseci','+ '+km(B.carry)):B.carry<-0.004?ln('Pretplata iz ranijih mjeseci','− '+km(-B.carry)):'')+
   `<div class="rp-total"><span>Za platiti za ${monthLabel(month)}</span><b>${km(Math.max(0,B.due))}</b></div>`+
   (Math.abs(B.carry)>0.004?`<div class="rp-note">${km(C.total)} ${monthLabel(month).split(' ')[0].toLowerCase()} ${B.carry>0?'+':'−'} ${km(Math.abs(B.carry))} ${B.carry>0?'dug':'pretplata'} iz ranijih mjeseci</div>`:'')+
   (B.paid>0?ln('Uplaćeno','− '+km(B.paid))+(B.rest>0.004?`<div class="rp-total"><span>Preostalo za uplatu</span><b>${km(B.rest)}</b></div>`:B.rest<-0.004?ln('Pretplata (prenosi se u sljedeći mjesec)',km(-B.rest)):''):'')+
-  (C.school?`<div class="rp-note">Škola tenisa: iskorišteno ${C.used} od ${QUOTA} termina${C.abs.length?` (${C.abs.length} neopravdan${C.abs.length===1?'':'ih'} izostan${C.abs.length===1?'ak':'aka'})`:''}.</div>`:'');
+  (C.school?`<div class="rp-note">Škola tenisa: iskorišteno ${C.used} od ${C.quota} termina${C.abs.length?` (${C.abs.length} neopravdan${C.abs.length===1?'':'ih'} izostan${C.abs.length===1?'ak':'aka'})`:''}.</div>`:'');
 
  if(!es.length){h+=`<div class="empty">Nema evidentiranih treninga u ovom mjesecu.</div>${B.due||B.paid?totBlock:''}</div>`}
  else{
@@ -1158,7 +1159,7 @@ V.izvjestaj=()=>{
    es.map(e=>`<tr class="tap" data-act="edit" data-id="${e.id}"><td>${fmtDate(e.date).slice(0,6)}${e.from?`<small>${tRange(e)}</small>`:''}</td><td>${esc(e.typeName)}${e.abs?` <span class="frtag atag">${e.exc?'odsutan – opravdano':'odsutan'}</span>`:''}${C.why[e.id]?` <span class="frtag mtag">${WHY[C.why[e.id]]}</span>`:''}<small>${hiddenTr(e.trainerId)?'':esc(trName(e.trainerId))+' · '}${+e.price===0?'besplatno':km(e.price)+'/h'}</small></td><td class="r">${num(e.hours)}</td><td class="r">${+e.price===0||e.exc?'—':C.inc.has(e.id)?'<small style="margin:0">u cijeni</small>':km(e.amount)}</td></tr>`).join('')+`</tbody></table>`;
   const bt=groupBy(es,e=>e.typeName);
   h+=`<h3 style="margin-left:0">Sažetak po vrsti</h3><table class="tbl"><thead><tr><th>Vrsta</th><th class="r">Br.</th><th class="r">Sati</th><th class="r">Iznos</th></tr></thead><tbody>`+
-   Object.keys(bt).map(k=>`<tr><td>${esc(k)}</td><td class="r">${bt[k].length}</td><td class="r">${num(sum(bt[k],e=>e.hours))}</td><td class="r">${km(sum(bt[k],e=>e.amount))}</td></tr>`).join('')+`</tbody></table>`;
+   Object.keys(bt).map(k=>`<tr><td>${esc(k)}</td><td class="r">${bt[k].length}</td><td class="r">${num(sum(bt[k],e=>e.hours))}</td><td class="r">${(l=>l.length?km(sum(l,e=>e.amount)):'<small style="margin:0">u cijeni</small>')(bt[k].filter(e=>!C.inc.has(e.id)&&!e.exc))}</td></tr>`).join('')+`</tbody></table>`;
   h+=`${totBlock}
   <div class="rp-foot">Cijene su obračunate prema cjenovniku važećem na dan treninga. Za pitanja u vezi s izvještajem obratite se upravi kluba.</div></div>`;
  }
@@ -1189,8 +1190,8 @@ function reportText(){
  if(Object.keys(bt).length>1){t+=`\nSažetak:\n`;Object.keys(bt).forEach(k=>{t+=`• ${k}: ${bt[k].length} treninga, ${hrs(sum(bt[k],e=>e.hours))}, ${km(sum(bt[k],e=>e.amount))}\n`})}
  const T=childTotals(c.id,es),B=T.B,C=B.c;
  if(es.length)t+=`\nUkupno: ${es.length} treninga, ${hrs(sum(es,e=>e.hours))}`;
- if(C.fee!=null)t+=`\nMjesečni iznos${C.school?` (do ${QUOTA} treninga)`:''}: ${km(C.fee)}`;
- if(C.school){t+=`\nŠkola tenisa: iskorišteno ${C.used} od ${QUOTA} termina`+(C.abs.length?` (${C.abs.length} neopravdano propušteno)`:'');if(C.extraN)t+=`\nDodatni treninzi (preko ${QUOTA}): ${km(C.extra)}`}
+ if(C.fee!=null)t+=`\nMjesečni iznos${C.fixed?' (fiksno)':C.school?` (do ${C.quota} treninga)`:''}: ${km(C.fee)}`;
+ if(C.school){t+=`\nŠkola tenisa: iskorišteno ${C.used} od ${C.quota} termina`+(C.abs.length?` (${C.abs.length} neopravdano propušteno)`:'');if(C.extraN)t+=`\nDodatni treninzi (naplaćuju se): ${km(C.extra)}`}
  else if(C.fee!=null&&es.length)t+=`\nTreninzi: ${km(C.extra)}`;
  if(B.carry>0.004)t+=`\nDug iz ranijih mjeseci: ${km(B.carry)}`;else if(B.carry<-0.004)t+=`\nPretplata iz ranijih mjeseci: −${km(-B.carry)}`;
  if(B.paid>0)t+=`\nUplaćeno: ${km(B.paid)}`;
@@ -1251,7 +1252,7 @@ function schoolSettings(){const [y,mo]=month.split('-').map(Number),n=new Date(y
  for(let d=1;d<=n;d++){const ds=`${month}-${String(d).padStart(2,'0')}`;h+=`<button class="wcd${set.has(ds)?' tr':''}${ds===today()?' td':''}" data-act="skday" data-d="${ds}">${d}${set.has(ds)?`<small>${(S.schoolHrs[ds]||{}).od||'škola'}</small>`:''}</button>`}
  const wds=[...new Set([...set].map(wdOf))].sort((a,b)=>((a+6)%7)-((b+6)%7));
  const hrsBox=wds.length?`<div class="card" style="padding:10px 12px;margin-top:12px"><div style="font-weight:600;margin-bottom:4px">Sati škole</div>${wds.map(w=>{const x=defHrs(w);return `<div class="kprow"><div class="grow"><div class="t">${WDAY[w]}</div><div class="s">${[...set].filter(d=>wdOf(d)===w).length} dana u mjesecu</div></div><input type="time" data-change="skh" data-w="${w}" data-f="od" value="${x.od}" style="width:96px"><span>–</span><input type="time" data-change="skh" data-w="${w}" data-f="do" value="${x.do}" style="width:96px"></div>`}).join('')}<div class="s" style="font-size:12px;color:var(--muted);margin-top:6px">U školu ulaze samo treninzi vrsta označenih „ulazi u školu“ u ovim satima. Ostalo se naplaćuje po cjenovniku.</div></div>`:'';
- return h+`</div>${hrsBox}<p class="hint">${set.size} ${set.size===1?'dan':'dana'} škole za ${monthLabel(month)} · ${kidsN(kids)} u školi (djeca s upisanim iznosom „Mjesečno“ u kartonu). Tap na dan ga dodaje ili uklanja. Mjesečni iznos pokriva do ${QUOTA} treninga, bez obzira na broj dana. Ako dijete na dan škole nema nijedan trening, to je izostanak – opravdava se u izvještaju djeteta.</p>`}
+ return h+`</div>${hrsBox}<p class="hint">${set.size} ${set.size===1?'dan':'dana'} škole za ${monthLabel(month)} · ${kidsN(kids)} u školi (djeca s upisanim iznosom „Mjesečno“ u kartonu). Tap na dan ga dodaje ili uklanja. Za djecu „Škola + termini“ mjesečni iznos pokriva onoliko treninga koliko je ovdje označeno dana (sada ${set.size}). „Samo škola“ uvijek plaća samo fiksni iznos. Ako dijete na dan škole nema nijedan trening, to je izostanak – opravdava se u izvještaju djeteta.</p>`}
 const wdOf=d=>new Date(d+'T12:00').getDay();
 function defHrs(w){const ex=(S.schoolDays||[]).filter(d=>d.startsWith(month)&&wdOf(d)===w&&S.schoolHrs[d]);return ex.length?S.schoolHrs[ex[0]]:(SKT[w]||{od:'17:00',do:'18:00'})}
 let SKT={};
@@ -1269,7 +1270,7 @@ V.postavke=()=>{
  const x=(k,id)=>`<button class="xbtn" data-act="rm" data-k="${k}" data-id="${id}" aria-label="Ukloni">✕</button>`;
  let h=`<div class="bar"><h2>Postavke</h2></div>`;
  h+=sec('postavke','prikaz','Prikaz za trenere',S.trenerVidiCijene?'cijene vidljive':'cijene skrivene',()=>`<div class="rows"><label class="row tgl"><div class="grow"><div class="t">Treneri vide cijene i iznose</div><div class="s">${S.trenerVidiCijene?'Uključeno: treneri vide cijenu po satu i iznos svakog treninga.':'Isključeno: treneri vide samo dijete, vrstu treninga i sate.'}</div></div><input type="checkbox" data-change="prices" ${S.trenerVidiCijene?'checked':''}><span class="sw"></span></label></div>`);
- h+=sec('postavke','vrste','Vrste treninga i cijene',active(S.types).length+'',()=>`<div class="rows set">`+active(S.types).map(t=>`<div class="item trow"><span class="dot" style="--c:${t.color}"></span><input data-change="tname" data-id="${t.id}" value="${esc(t.name)}"><input data-change="tprice" data-id="${t.id}" inputmode="decimal" value="${num(t.price)}">${x('types',t.id)}</div>`).join('')+`<button class="addbtn" data-act="tadd">+ Dodaj vrstu treninga</button></div><div class="card" style="padding:10px 12px;margin-top:10px"><div style="font-weight:600">Ulazi u školu tenisa</div><div class="s" style="font-size:12px;color:var(--muted);margin:2px 0 8px">Označene vrste u satima škole troše jedno od ${QUOTA} mjesta. Neoznačene (npr. individualni) se uvijek naplaćuju.</div><div class="cchips">${active(S.types).map(t=>`<button class="cchip ${t.inSchool?'on':''}" data-act="tsk" data-id="${t.id}">${t.inSchool?'✓ ':''}${esc(t.name)}</button>`).join('')}</div></div>
+ h+=sec('postavke','vrste','Vrste treninga i cijene',active(S.types).length+'',()=>`<div class="rows set">`+active(S.types).map(t=>`<div class="item trow"><span class="dot" style="--c:${t.color}"></span><input data-change="tname" data-id="${t.id}" value="${esc(t.name)}"><input data-change="tprice" data-id="${t.id}" inputmode="decimal" value="${num(t.price)}">${x('types',t.id)}</div>`).join('')+`<button class="addbtn" data-act="tadd">+ Dodaj vrstu treninga</button></div><div class="card" style="padding:10px 12px;margin-top:10px"><div style="font-weight:600">Ulazi u školu tenisa</div><div class="s" style="font-size:12px;color:var(--muted);margin:2px 0 8px">Označene vrste u satima škole ulaze u mjesečni iznos (do broja dana škole u mjesecu). Neoznačene (npr. individualni) se uvijek naplaćuju.</div><div class="cchips">${active(S.types).map(t=>`<button class="cchip ${t.inSchool?'on':''}" data-act="tsk" data-id="${t.id}">${t.inSchool?'✓ ':''}${esc(t.name)}</button>`).join('')}</div></div>
   <p class="hint">Cijena je u KM po satu. Nova cijena važi samo za nove unose – već uneseni treninzi zadržavaju cijenu s kojom su sačuvani.</p>`);
  h+=sec('postavke','trajanja','Ponuđena trajanja („Koliko sati?“)',DUR().length+'',()=>`<div class="rows" style="padding:12px"><div class="durs">${DUR().map((v,i)=>`<span class="dchip"><button data-act="dedit" data-i="${i}">${durText(v)}</button><button class="dx" data-act="ddel" data-i="${i}" aria-label="Obriši">✕</button></span>`).join('')}</div>
   <button class="btn" data-act="dadd">+ Dodaj trajanje</button></div><p class="hint">Tap na trajanje ga mijenja. Opcije se same poredaju od najkraćeg do najdužeg. Već uneseni treninzi se ne mijenjaju.</p>`);
@@ -1304,7 +1305,7 @@ V.kid=()=>{const c=S.children.find(x=>x.id===KIDID);if(!c||c.archived){view='pse
  </div></div>
  <div class="card swcard" style="margin-top:12px"><div class="swrow"><div class="grow"><div class="t">Aktivno na treninzima</div><div class="s">${ps?`<span style="color:#b26a00">Pauza od ${fmtDate(ps)} – ne pojavljuje se u Unosu i ne duguje mjesečnu uplatu</span>`:'Pojavljuje se u Unosu treninga'}</div></div><button class="swt ${ps?'':'on'}" data-act="cpause" data-id="${c.id}" role="switch" aria-checked="${!ps}" aria-label="Aktivno"><i></i></button></div></div>
  ${catBox(c)}
- ${!c.free&&S.fee&&S.fee[c.id]!=null?`<p class="hint" style="margin:8px 4px 0">Dijete je u školi tenisa: mjesečni iznos pokriva do ${QUOTA} treninga u mjesecu.</p>`:''}
+ ${!c.free&&S.fee&&S.fee[c.id]!=null?`<p class="hint" style="margin:8px 4px 0">${catOf(c)==='skola'?'Fiksna cijena: plaća se samo mjesečni iznos, bez obzira na broj i vrstu treninga.':`Dijete je u školi tenisa: mjesečni iznos pokriva onoliko treninga u satima škole koliko je dana škole označeno u mjesecu, ostalo se naplaćuje po cjenovniku.`}</p>`:''}
  ${S.kpriceOk&&active(S.types).length?`<h3 style="margin:18px 4px 6px">Posebne cijene treninga (KM/h)</h3><div class="rows set"><div class="item">${active(S.types).map(t=>{const cp=(S.kprice[c.id]||{})[t.id];return `<div class="kprow"><div class="grow"><div class="t">${esc(t.name)}</div><div class="s">opća cijena ${num(t.price)}</div></div><input data-change="kprice" data-kid="${c.id}" data-id="${t.id}" inputmode="decimal" placeholder="${num(t.price)}" value="${cp!=null?num(cp):''}" aria-label="Posebna cijena ${esc(t.name)}"></div>`}).join('')}</div></div><p class="hint">Prazno polje znači da važi opća cijena. Posebna cijena važi za nove unose, a stari treninzi zadržavaju cijenu s kojom su sačuvani.</p>`:''}
  <button class="btn" data-act="report" data-id="${c.id}">Izvještaj djeteta ›</button>`};
 V.trn=()=>{const t=S.trainers.find(x=>x.id===TRNID);if(!t){view='pset';PSET='treneri';return V.pset()}
