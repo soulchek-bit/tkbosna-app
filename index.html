@@ -456,6 +456,20 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .evseg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .evseg button{font:inherit;font-size:15px;border:0;background:#fff;padding:12px 0;color:var(--ink);display:flex;align-items:center;justify-content:center}.evseg button+button{border-left:1px solid var(--line)}
 .evseg button.on{background:var(--brand2);color:var(--brand);font-weight:700}
+.sheet-bg.top{align-items:flex-start}.sheet-bg.top .sheet{border-radius:0 0 22px 22px;padding:calc(env(safe-area-inset-top) + 18px) 16px 18px}
+.evnrow{display:flex;align-items:center;gap:14px;margin:12px 0 4px}.evnrow span{font-size:16px;font-weight:600;flex:none}
+.evnrow input{flex:1;min-width:0;width:auto;margin:0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);font:inherit;font-size:16px;background:#fff;color:var(--ink);-webkit-appearance:none;appearance:none}.evnrow input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand2)}
+.evyh{display:flex;align-items:center;justify-content:space-between;gap:10px}.evyh h2{margin:0}
+.evys{display:flex;align-items:center;gap:6px}
+.evar{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0}
+.evar svg{width:18px;height:18px}.evar.r svg{transform:rotate(180deg)}
+.evyb{height:38px;padding:0 16px;border-radius:11px;border:1px solid var(--brand);background:var(--brand2);color:var(--brand);font:inherit;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center}
+.evmg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 2px}
+.evm{font:inherit;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-height:56px;display:flex;flex-direction:column;justify-content:center;min-width:0;color:var(--ink)}
+.evm b{font-size:14px;font-weight:650}.evm small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.evm.on{background:var(--brand2);border-color:#b9d3b0}.evm.on b,.evm.on small{color:var(--brand)}.evm.on small{font-weight:600}
+.evm.cur{box-shadow:inset 0 0 0 1.5px var(--brand)}
+.seclbl.cur{color:var(--brand)}
 </style>
 </head>
 <body>
@@ -782,9 +796,9 @@ function render(scroll){
  $('#who').innerHTML=esc(me.name)+(VO()?`<span class="vmtag">${VM.m==='tr'?'trener':'direktor'}</span>`:'');
  const tabs=isDir()?[['pregled','Pregled',I.chart],['rv','Radno',I.clock],['djeca','Izvještaji',I.doc],['unos','Unos',I.plus],['postavke','Postavke',I.gear]].concat(isSuper()?[['admin','Admin',I.shield]]:[])
                   :[['unos','Unos',I.plus],['moji','Moji unosi',I.list]];
- const ok=tabs.map(t=>t[0]).concat(['sati'],isDir()?['izvjestaj','radno','lista','pset','kid','trn','tdet','tbez','evt','eodr','eedit']:[]);
+ const ok=tabs.map(t=>t[0]).concat(['sati'],isDir()?['izvjestaj','radno','lista','pset','kid','trn','tdet','tbez','evt','eodr','eedit','evy']:[]);
  if(!ok.includes(view))view=tabs[0][0];
- const act=(view==='pset'||view==='kid'||view==='trn'||view==='evt'||view==='eodr'||view==='eedit')?'postavke':(view==='tdet'||view==='tbez')?'djeca':view==='sati'?'unos':view==='radno'?(radnoFrom==='lista'?'pregled':radnoFrom==='trn'?'postavke':'rv'):view==='lista'?'pregled':view==='izvjestaj'?(reportFrom==='pregled'||reportFrom==='admin'?reportFrom:'djeca'):view;
+ const act=(view==='pset'||view==='kid'||view==='trn'||view==='evt'||view==='eodr'||view==='eedit'||view==='evy')?'postavke':(view==='tdet'||view==='tbez')?'djeca':view==='sati'?'unos':view==='radno'?(radnoFrom==='lista'?'pregled':radnoFrom==='trn'?'postavke':'rv'):view==='lista'?'pregled':view==='izvjestaj'?(reportFrom==='pregled'||reportFrom==='admin'?reportFrom:'djeca'):view;
  $('#nav').innerHTML=tabs.map(t=>`<button class="${t[0]===act?'on':''}" data-act="go" data-v="${t[0]}">${t[2]}${t[1]}</button>`).join('');
  let body;try{body=V[view]()}catch(e){console.error(e);body=`<div class="loading" style="padding-top:12vh"><div class="offic">!</div><h2 style="margin:10px 0 4px">Greška u prikazu</h2><p class="muted" style="margin:0 0 6px">Pošaljite ovu poruku Amiru:</p><p class="hint" style="word-break:break-word;user-select:text">${esc(view+': '+(e&&e.message||e)+' '+((e&&e.stack||'').split('\n')[1]||''))}</p><button class="btn big ok" data-act="reload">Osvježi</button></div>`}
  $('#main').innerHTML=(isSuper()&&S.paused?`<div class="pbanner">Aplikacija je pauzirana – treneri i direktor nemaju pristup. <button data-act="go" data-v="admin">Admin</button></div>`:'')+body;
@@ -845,7 +859,8 @@ function backTarget(){
  if(view==='kid'&&KIDFROM)return KIDFROM;
  if(view==='kid'||view==='trn')return 'pset';
  if(view==='evt'){PSET='eventi';return 'pset'}
- if(view==='eodr')return 'evt';
+ if(view==='eodr')return EOFROM==='evy'?'evy':'evt';
+ if(view==='evy'){PSET='eventi';return 'pset'}
  if(view==='eedit')return EED&&EED.id?'eodr':'evt';
  if(view==='tdet'||view==='tbez')return 'djeca';
  return null;
@@ -1414,7 +1429,7 @@ V.postavke=()=>{
  return h;
 };
 V.pset=()=>{V.postavke();const p=PSB[PSET];if(!p){view='postavke';return V.postavke()}
- return `<div class="bar sub"><button class="back" data-act="back">${I.left}Postavke</button></div><h2>${p.title}</h2>`+(typeof p.body==='function'?p.body():p.body)};
+ return `<div class="bar sub"><button class="back" data-act="back">${I.left}Postavke</button></div>`+(PSET==='eventi'&&S.eventsOk?`<div class="evyh"><h2>${p.title}</h2><div class="evys"><button class="evar" data-act="evyr" data-v="-1" aria-label="Prethodna godina">${I.left}</button><button class="evyb" data-act="evyr" data-v="0">${EVY}</button><button class="evar r" data-act="evyr" data-v="1" aria-label="Sljedeća godina">${I.left}</button></div></div>`:`<h2>${p.title}</h2>`)+(typeof p.body==='function'?p.body():p.body)};
 V.kid=()=>{const c=S.children.find(x=>x.id===KIDID);if(!c||c.archived){view='pset';PSET='djeca';return V.pset()}
  const x=`<button class="xbtn" data-act="rm" data-k="children" data-id="${c.id}" aria-label="Ukloni">✕</button>`,ps=pauseSince(c.id);
  return `<div class="bar sub"><button class="back" data-act="back">${I.left}${KIDFROM==='izvjestaj'?'Izvještaj':'Djeca'}</button></div><h2>${esc(c.name)}</h2>
@@ -1648,7 +1663,7 @@ function editSheet(){
 }
 
 /* ---------- sheet, toast ---------- */
-function openSheet(html){$('#sheet').innerHTML=`<div class="sheet-bg" data-act="bg"><div class="sheet">${html}</div></div>`;syncHistory()}
+function openSheet(html,cls){$('#sheet').innerHTML=`<div class="sheet-bg ${cls||''}" data-act="bg"><div class="sheet">${html}</div></div>`;syncHistory()}
 function closeSheet(){$('#sheet').innerHTML=''}
 let pending=null;
 function confirmYN(title,text,fn,danger){pending=fn;openSheet(`<p class="sh-title">${title}</p>${text?`<p class="muted">${text}</p>`:''}<div class="yn"><button class="btn" data-act="close">Otkaži</button><button class="btn big ok" data-act="yes" ${danger?'style="background:var(--danger);border-color:var(--danger)"':''}>Da</button></div>`)}
@@ -2028,7 +2043,7 @@ let lastTap=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-l
 setInterval(()=>{const el=$('#wtimer'),o=me&&myOpen();if(el&&o)el.textContent=fmtMin(liveMin(o))},30000);
 
 /* ---------- eventi (kamp, turnir, drugo) – samo informacija ---------- */
-let EVID=null,EOID=null,EED=null,EVS=null;
+let EVID=null,EOID=null,EED=null,EVS=null,EVY=+today().slice(0,4),EVM=null,EOFROM='evt';
 const EVK={kamp:'Kamp',turnir:'Turnir',drugo:'Drugo'};
 const EVI={kamp:'<path d="M3 20 12 4l9 16M12 4v16M8.5 20 12 13l3.5 7"/>',turnir:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',drugo:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'};
 const evIc=k=>`<span class="evic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${EVI[k]||EVI.drugo}</svg></span>`;
@@ -2046,22 +2061,33 @@ async function loadEvents(){try{const[e,o,u]=await Promise.all([q(sb.from('event
 const evOdrN=id=>(S.eodr||[]).filter(o=>o.ev===id).length;
 const odrN=n=>n===1?'1 održavanje':n+' održavanja';
 const daniN=n=>n===1?'1 dan':n+' dana';
+const evtN=n=>n===1?'1 event':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?n+' eventa':n+' evenata';
+const MJ=['Januar','Februar','Mart','April','Maj','Juni','Juli','August','Septembar','Oktobar','Novembar','Decembar'];
+const evRangeS=(od,dd)=>evRange(od,dd).replace(/\d{4}$/,'').replace(/\d{4}–/,'–');
+function evMonths(){const r=MJ.map(()=>[]);(S.eodr||[]).forEach(o=>{if(+o.od.slice(0,4)===EVY)r[+o.od.slice(5,7)-1].push(o)});r.forEach(a=>a.sort((x,y)=>x.od.localeCompare(y.od)));return r}
 function evList(){
  if(!S.eventsOk)return `<p class="hint">Eventi još nisu postavljeni u bazi. Pokrenite SQL dodatak v23 u Supabaseu.</p>`;
- return (S.events.length?`<div class="card evcard">`+S.events.map(e=>{const n=evOdrN(e.id);return `<button class="evrow" data-act="evtopen" data-id="${e.id}">${evIc(e.kind)}<span class="grow"><b>${esc(e.name)}</b><small>${EVK[e.kind]} · ${n?odrN(n):'još nije održano'}</small></span><span class="acc-i">${I.chev}</span></button>`}).join('')+`</div>`:`<p class="hint">Još nema eventa. Dodajte npr. „Ljetni kamp“ ili „Klupski turnir“.</p>`)
-  +`<button class="btn" data-act="evnew">+ Dodaj event</button><p class="hint">Eventi su samo informacija o tome ko je učestvovao i kada. Ne utiču na treninge, školu ni obračun.</p>`}
+ const ms=evMonths(),cm=today().slice(0,7);
+ let h=`<div class="evmg">`+ms.map((a,i)=>{const ym=EVY+'-'+String(i+1).padStart(2,'0'),e=a.length===1&&S.events.find(x=>x.id===a[0].ev);
+  return `<button class="evm ${a.length?'on':''} ${ym===cm?'cur':''}" data-act="evmon" data-m="${i}"><b>${MJ[i]}</b><small>${a.length?(e?esc(e.name):evtN(a.length)):'—'}</small></button>`}).join('')+`</div>`;
+ h+=`<button class="btn" data-act="evnew">+ Dodaj event</button><div class="seclbl">Svi eventi</div>`;
+ return h+(S.events.length?`<div class="card evcard">`+S.events.map(e=>{const n=evOdrN(e.id);return `<button class="evrow" data-act="evtopen" data-id="${e.id}">${evIc(e.kind)}<span class="grow"><b>${esc(e.name)}</b><small>${EVK[e.kind]} · ${n?odrN(n):'još nije održano'}</small></span><span class="acc-i">${I.chev}</span></button>`}).join('')+`</div>`:`<p class="hint">Još nema eventa. Dodajte npr. „Ljetni kamp“ ili „Klupski turnir“.</p>`)
+  +`<p class="hint">Eventi su samo informacija o tome ko je učestvovao i kada. Ne utiču na treninge, školu ni obračun.</p>`}
 function evSheet(){const k=EVS.kind;openSheet(`<p class="sh-title">${EVS.id?'Uredi event':'Novi event'}</p>
- <label>Naziv<input id="evn" value="${esc(EVS.name)}" placeholder="npr. Ljetni kamp" autocomplete="off"></label>
+ <div class="evnrow"><span>Naziv</span><input id="evn" value="${esc(EVS.name)}" placeholder="npr. Ljetni kamp" autocomplete="off" enterkeyhint="done"></div>
  <p class="vmlbl">Vrsta</p><div class="evseg">${Object.keys(EVK).map(x=>`<button class="${x===k?'on':''}" data-act="evkind" data-v="${x}">${EVK[x]}</button>`).join('')}</div>
- <button class="btn big ok" data-act="evsave">Sačuvaj</button><button class="btn ghost" data-act="close">Odustani</button>`)}
+ <button class="btn big ok" data-act="evsave">Sačuvaj</button><button class="btn ghost" data-act="close">Odustani</button>`,'top');const i=$('#evn');if(i){try{i.focus();const n=i.value.length;i.setSelectionRange(n,n)}catch(e){}}}
 V.evt=()=>{const e=(S.events||[]).find(x=>x.id===EVID);if(!e){view='pset';PSET='eventi';return V.pset()}
  const os=S.eodr.filter(o=>o.ev===e.id);
  return `<div class="bar sub"><button class="back" data-act="back">${I.left}Eventi</button></div><div class="evhd">${evIc(e.kind)}<div class="grow"><h2>${esc(e.name)}</h2><div class="s">${EVK[e.kind]}</div></div><button class="btn evedb" data-act="evedit">Uredi</button></div>
  <div class="seclbl">Održavanja</div>`+(os.length?`<div class="card evcard">`+os.map(o=>{const n=S.euc.filter(u=>u.o===o.id).length;return `<button class="evrow" data-act="eodropen" data-id="${o.id}"><span class="grow"><b>${evRange(o.od,o.do)}</b><small>${daniN(evDays(o.od,o.do).length)} · ${kidsN(n)}</small></span><span class="acc-i">${I.chev}</span></button>`}).join('')+`</div>`:`<p class="hint">Još nema održavanja ovog eventa.</p>`)
  +`<button class="btn big ok" data-act="eodrnew">+ Dodaj održavanje</button><button class="btn ghost evdel" data-act="evdel">Obriši event</button>`};
+V.evy=()=>{const ms=evMonths(),any=ms.some(a=>a.length);
+ return `<div class="bar sub"><button class="back" data-act="back">${I.left}Eventi</button></div><div class="evyh"><h2>Eventi ${EVY}</h2></div>`+(any?ms.map((a,i)=>a.length?`<div class="seclbl ${i===EVM?'cur':''}" id="evm${i}">${MJ[i]}</div><div class="card evcard">`+a.map(o=>{const e=S.events.find(x=>x.id===o.ev)||{name:'?',kind:'drugo'},n=S.euc.filter(u=>u.o===o.id).length;
+  return `<button class="evrow" data-act="eodropen" data-id="${o.id}" data-from="evy">${evIc(e.kind)}<span class="grow"><b>${esc(e.name)}</b><small>${EVK[e.kind]} · ${evRangeS(o.od,o.do)} · ${kidsN(n)}</small></span><span class="acc-i">${I.chev}</span></button>`}).join('')+`</div>`:'').join(''):`<p class="hint">U ${EVY}. godini nema održanih eventa.</p>`)};
 V.eodr=()=>{const o=(S.eodr||[]).find(x=>x.id===EOID),e=o&&S.events.find(x=>x.id===o.ev);if(!o||!e){view='evt';return V.evt()}
  const all=evDays(o.od,o.do),us=S.euc.filter(u=>u.o===o.id).map(u=>({u,c:S.children.find(c=>c.id===u.kid)})).filter(x=>x.c).sort((a,b)=>byName(a.c,b.c));
- return `<div class="bar sub"><button class="back" data-act="back">${I.left}${esc(e.name)}</button></div><h2>${evRange(o.od,o.do)}</h2><div class="evsub">${esc(e.name)} · ${EVK[e.kind]}</div>
+ return `<div class="bar sub"><button class="back" data-act="back">${I.left}${EOFROM==='evy'?'Eventi '+EVY:esc(e.name)}</button></div><h2>${evRange(o.od,o.do)}</h2><div class="evsub">${esc(e.name)} · ${EVK[e.kind]}</div>
  <div class="evkpi"><div><span>Djece</span><b>${us.length}</b></div><div><span>Dana</span><b>${all.length}</b></div></div>
  <div class="seclbl">Učesnici</div>`+(us.length?`<div class="card evcard">`+us.map(({u,c})=>`<div class="evrow st"><span class="grow"><b>${esc(c.name)}</b><small>${u.days?evDaysTxt(u.days):'cijeli event'}</small></span><span class="evr">${u.days?'<span class="evpill">dio</span>':''}${daniN(u.days?u.days.length:all.length)}</span></div>`).join('')+`</div>`:`<p class="hint">Nema označene djece.</p>`)
  +`<div class="g2b"><button class="btn" data-act="eodredit">Uredi</button><button class="btn danger" data-act="eodrdel">Obriši</button></div>`};
@@ -2084,17 +2110,19 @@ const keepY=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
 Object.assign(A,{
  evnew:()=>{EVS={id:null,name:'',kind:'kamp'};evSheet()},
  evedit:()=>{const e=S.events.find(x=>x.id===EVID);if(!e)return;EVS={id:e.id,name:e.name,kind:e.kind};evSheet()},
- evkind:d=>{const i=$('#evn');if(i)EVS.name=i.value;EVS.kind=d.v;evSheet()},
+ evkind:d=>{const i=$('#evn');if(i)EVS.name=i.value;EVS.kind=d.v;document.querySelectorAll('.evseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===d.v))},
  evsave:(d,el)=>{const i=$('#evn');EVS.name=(i?i.value:EVS.name).trim();if(!EVS.name){toast('Upišite naziv eventa');return}
   guard(el,async()=>{const id=await q(sb.rpc('sacuvaj_event',{p_id:EVS.id,p_naziv:EVS.name,p_vrsta:EVS.kind}));const isNew=!EVS.id;await loadEvents();closeSheet();if(isNew){EVID=id;view='evt';render(true)}else render();toast(isNew?'Event dodan':'Event sačuvan')},'Čuvam…')},
  evtopen:d=>{EVID=d.id;SAVEDY.pset=window.scrollY;view='evt';render(true)},
  evdel:()=>{const e=S.events.find(x=>x.id===EVID);if(!e)return;const n=evOdrN(e.id);
   confirmYN('Obriši event?',`„${esc(e.name)}“ će biti obrisan${n?` zajedno sa ${odrN(n)} i spiskom učesnika`:''}.`,async()=>{try{await q(sb.rpc('obrisi_event',{p_id:e.id}));await loadEvents();PSET='eventi';view='pset';render(true);toast('Event obrisan')}catch(er){toast(errText(er))}},true)},
- eodropen:d=>{EOID=d.id;SAVEDY.evt=window.scrollY;view='eodr';render(true)},
+ eodropen:d=>{EOID=d.id;EOFROM=d.from||'evt';if(EOFROM==='evt'){const o=S.eodr.find(x=>x.id===d.id);if(o)EVID=o.ev}SAVEDY[EOFROM]=window.scrollY;view='eodr';render(true)},
+ evyr:d=>{const v=+d.v;EVY=v?EVY+v:+today().slice(0,4);render()},
+ evmon:d=>{EVM=+d.m;SAVEDY.pset=window.scrollY;view='evy';render(true);const el=document.getElementById('evm'+EVM);if(el&&EVM>0)setTimeout(()=>{const y=el.getBoundingClientRect().top+window.scrollY-(($('header')||{}).offsetHeight||70)-10;window.scrollTo(0,Math.max(0,y))},30)},
  eodrnew:()=>{const t=today();EED={id:null,ev:EVID,od:t,do:t,kids:{},q:''};view='eedit';render(true)},
  eodredit:()=>{const o=S.eodr.find(x=>x.id===EOID);if(!o)return;const kids={};S.euc.filter(u=>u.o===o.id).forEach(u=>{kids[u.kid]=u.days?u.days.slice():null});EED={id:o.id,ev:o.ev,od:o.od,do:o.do,kids,q:''};view='eedit';render(true)},
  eodrdel:()=>{const o=S.eodr.find(x=>x.id===EOID);if(!o)return;
-  confirmYN('Obriši održavanje?',`Održavanje ${evRange(o.od,o.do)} i spisak učesnika biće obrisani.`,async()=>{try{await q(sb.rpc('obrisi_odrzavanje',{p_id:o.id}));await loadEvents();view='evt';render(true);toast('Održavanje obrisano')}catch(er){toast(errText(er))}},true)},
+  confirmYN('Obriši održavanje?',`Održavanje ${evRange(o.od,o.do)} i spisak učesnika biće obrisani.`,async()=>{try{await q(sb.rpc('obrisi_odrzavanje',{p_id:o.id}));await loadEvents();if(EOFROM==='evt')EVID=o.ev;view=EOFROM;render(true);toast('Održavanje obrisano')}catch(er){toast(errText(er))}},true)},
  eekid:d=>{if(d.id in EED.kids)delete EED.kids[d.id];else EED.kids[d.id]=null;keepY()},
  eedays:d=>{if(!(d.id in EED.kids)){EED.kids[d.id]=null;keepY();return}eeDaySheet(d.id)},
  eeall:()=>{const ks=eedKids();if(Object.keys(EED.kids).length===ks.length)EED.kids={};else ks.forEach(c=>{if(!(c.id in EED.kids))EED.kids[c.id]=null});keepY()},
