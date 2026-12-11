@@ -480,6 +480,26 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .evta{width:100%;min-height:96px;padding:12px;border-radius:14px;border:1px solid var(--line);font:inherit;font-size:15px;background:#fff;color:var(--ink);resize:vertical}
 .pzcard{background:#FFF6E5;border:1px solid #f1d6a6;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;color:#7a4a00;margin-top:6px}.pzcard b{font-size:17px}.pzcard span{font-size:14px;line-height:1.45}
 .pztag{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;background:#FAEEDA;color:#854F0B;border-radius:6px;padding:1px 7px;vertical-align:2px}
+.khd{padding:14px}.khr{display:flex;align-items:center;gap:12px}.khr h2{margin:0}.kav{width:48px;height:48px;border-radius:50%;background:var(--brand2);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;flex:none}
+.kmeta{font-size:13px;color:var(--muted);margin-top:2px}.kchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.kch{font-size:11.5px;font-weight:650;border-radius:7px;padding:3px 8px;background:var(--brand2);color:var(--brand)}.kch.b{background:#E6F1FB;color:#0C447C}.kch.w{background:#FAEEDA;color:#854F0B}
+.khd .g2b .btn{margin:0;text-decoration:none;color:var(--ink)}
+.ksec{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px;min-height:62px}
+.ksec b{display:block;font-size:15.5px;font-weight:650}.ksec small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35}.ksec small.kw{color:#b26a00}
+.ksi{width:36px;height:36px;border-radius:10px;background:#f0f2ee;color:#4e5a50;display:flex;align-items:center;justify-content:center;flex:none}
+.btn.ghost.kdel{color:var(--danger);margin-top:14px}
+.kauto{font-size:13px;color:var(--brand);margin:6px 2px 0;font-weight:600}
+.kbt{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;font-weight:650;margin-bottom:4px}
+.kswl{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500;color:var(--muted)}
+input.klk{background:var(--brand2);border-color:#b9d3b0}
+.kseg{grid-template-columns:1fr 1fr;margin:4px 0 8px}.kseg button.on.w{background:#FAEEDA;color:#854F0B}
+.kcbr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:10px 0;margin:4px 0}
+.kcbr small{display:block;font-size:12px;color:var(--muted)}
+.kcb{width:24px;height:24px;border-radius:7px;border:2px solid #b9c0b4;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}.kcb.on{background:var(--brand);border-color:var(--brand)}.kcb svg{width:15px;height:15px}
+.kalert{background:#FFF6E5;border:1px solid #f1d6a6;border-radius:16px;padding:10px 14px;margin:0 0 12px;color:#7a4a00}
+.kat{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;margin-bottom:4px}
+.kar{display:flex;justify-content:space-between;gap:8px;width:100%;font:inherit;font-size:13.5px;color:#7a4a00;background:none;border:0;border-top:1px solid #f1d6a6;padding:8px 0;text-align:left}
+.kar span:last-child{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -656,7 +676,7 @@ async function loadBase(){
  S.kprice={};(kp||[]).forEach(r=>{(S.kprice[r.dijete_id]=S.kprice[r.dijete_id]||{})[r.vrsta_id]=+r.cijena});S.kpriceOk=!!kp;
  S.schoolDays=(sd||[]).map(r=>r.datum).sort();S.schoolHrs={};(sd||[]).forEach(r=>{if(r.od)S.schoolHrs[r.datum]={od:String(r.od).slice(0,5),do:r.do_?String(r.do_).slice(0,5):'23:59'}});S.excused=(ex||[]).map(r=>({kid:r.dijete_id,date:r.datum}));S.feeHist=(fh||[]).map(r=>({kid:r.dijete_id,od:r.od,iznos:r.iznos==null?null:+r.iznos}));
  S.courts=(ct||[]).map(mapCourt);if(fb)S.free=fb;if(mn)S.manual=mn;S.courtsOk=!!ct;S.pauses=(pz||[]).map(z=>({kid:z.dijete_id,od:z.od,do:z.do_||null}));
- if(isDir())await loadEvents();
+ if(isDir())await Promise.all([loadEvents(),loadKarton()]);
  const p0=(st&&st[0])||{};
  S.trenerVidiCijene=p0.treneri_vide_cijene!==false;
  S.durations=Array.isArray(p0.trajanja)&&p0.trajanja.length?p0.trajanja.map(Number).sort((a,b)=>a-b):HOURS.slice();
@@ -867,6 +887,7 @@ function backTarget(){
  if(view==='radno')return radnoFrom||'rv';
  if(view==='lista')return 'pregled';
  if(view==='pset')return 'postavke';
+ if(view==='kid'&&KSEC){if(INBACK)KSEC=null;return 'kid'}
  if(view==='kid'&&KIDFROM)return KIDFROM;
  if(view==='kid'||view==='trn')return 'pset';
  if(view==='evt'){PSET='eventi';return 'pset'}
@@ -1004,7 +1025,7 @@ V.moji=()=>{
 V.pregled=()=>{
  const es=S.entries.filter(e=>e.date.startsWith(month)&&(!trFilter||e.trainerId===trFilter));
  const trOpts=S.trainers.filter(t=>t.id===trFilter||(!t.hidden&&!hiddenTr(t.id)&&(!t.archived||S.entries.some(e=>e.trainerId===t.id&&e.date.startsWith(month))))).sort(byName);
- let h=`<div class="bar"><h2>Pregled</h2><input type="month" class="mth" data-change="month" value="${month}"></div><div class="r6030"><select data-change="tr"><option value="">Svi treneri</option>${trOpts.map(t=>`<option value="${t.id}" ${trFilter===t.id?'selected':''}>${esc(t.name)}${t.archived||t.hidden?' (neaktivan)':''}</option>`).join('')}</select><button class="fbtn" data-act="reload">Osvježi</button></div>`;
+ let h=`<div class="bar"><h2>Pregled</h2><input type="month" class="mth" data-change="month" value="${month}"></div>${ljekAlerts()}<div class="r6030"><select data-change="tr"><option value="">Svi treneri</option>${trOpts.map(t=>`<option value="${t.id}" ${trFilter===t.id?'selected':''}>${esc(t.name)}${t.archived||t.hidden?' (neaktivan)':''}</option>`).join('')}</select><button class="fbtn" data-act="reload">Osvježi</button></div>`;
  const trB=r2m(sum(es,ba)),fk=(!trFilter&&isDir()&&S.fee)?S.children.map(c=>({c,f:feeFor(c.id,month)})).filter(x=>x.f!=null&&x.f>0):[],fs=r2m(sum(fk,x=>x.f));
  h+=`<div class="kpis"><div class="kpi main"><span>${trFilter?'Naplativi treninzi':'Za naplatu'} · ${monthLabel(month)}</span><b>${km(trB+fs)}</b>${fk.length?`<div class="kbd"><span>Mjesečni iznosi (${kidsN(fk.length)})</span><span>${km(fs)}</span></div><div class="kbd"><span>Naplativi treninzi</span><span>${km(trB)}</span></div>`:''}</div>
   </div>${kpi4(tStats(es))}`;
@@ -1442,20 +1463,6 @@ V.postavke=()=>{
 };
 V.pset=()=>{V.postavke();const p=PSB[PSET];if(!p){view='postavke';return V.postavke()}
  return `<div class="bar sub"><button class="back" data-act="back">${I.left}Postavke</button></div>`+(PSET==='eventi'&&S.eventsOk?`<div class="evyh"><h2>${p.title}</h2><div class="evys"><button class="evar" data-act="evyr" data-v="-1" aria-label="Prethodna godina">${I.left}</button><button class="evyb" data-act="evyr" data-v="0">${EVY}</button><button class="evar r" data-act="evyr" data-v="1" aria-label="Sljedeća godina">${I.left}</button></div></div>`:`<h2>${p.title}</h2>`)+(typeof p.body==='function'?p.body():p.body)};
-V.kid=()=>{const c=S.children.find(x=>x.id===KIDID);if(!c||c.archived){view='pset';PSET='djeca';return V.pset()}
- const x=`<button class="xbtn" data-act="rm" data-k="children" data-id="${c.id}" aria-label="Ukloni">✕</button>`,ps=pauseSince(c.id);
- return `<div class="bar sub"><button class="back" data-act="back">${I.left}${KIDFROM==='izvjestaj'?'Izvještaj':'Djeca'}</button></div><h2>${esc(c.name)}</h2>
- <div class="rows set"><div class="item">
-  <div class="trow" style="grid-template-columns:1fr auto;align-items:end"><label>Ime i prezime<input data-change="cname" data-id="${c.id}" value="${esc(c.name)}"></label>${x}</div>
-  <div class="g2"><label>Roditelj<input data-change="cparent" data-id="${c.id}" value="${esc(c.parent)}"></label><label>Email roditelja<input data-change="cemail" data-id="${c.id}" type="email" value="${esc(c.email)}"></label></div>
-  <div class="g3f"><label>Telefon<input data-change="cphone" data-id="${c.id}" type="tel" inputmode="tel" placeholder="061 123 456" value="${esc(c.phone)}"></label><label>Mjesečno (KM)${c.free?`<input class="feeoff" type="text" value="Besplatni treninzi" disabled>`:`<input data-change="cfee" data-id="${c.id}" type="text" inputmode="decimal" placeholder="npr. 50" value="${S.fee&&S.fee[c.id]!=null?num(S.fee[c.id]):''}">`}</label><label class="frl">Besplatno<span class="frsw"><button class="swt ${c.free?'on':''}" data-act="cfree" data-id="${c.id}" role="switch" aria-checked="${c.free}" aria-label="Besplatni treninzi"><i></i></button></span></label></div>
-  ${chanRow(c,'chtog')}
- </div></div>
- <div class="card swcard" style="margin-top:12px"><div class="swrow"><div class="grow"><div class="t">Aktivno na treninzima</div><div class="s">${ps?`<span style="color:#b26a00">Pauza od ${fmtDate(ps)} – ne pojavljuje se u Unosu i ne duguje mjesečnu uplatu</span>`:'Pojavljuje se u Unosu treninga'}</div></div><button class="swt ${ps?'':'on'}" data-act="cpause" data-id="${c.id}" role="switch" aria-checked="${!ps}" aria-label="Aktivno"><i></i></button></div></div>
- ${catBox(c)}
- ${!c.free&&S.fee&&S.fee[c.id]!=null?`<p class="hint" style="margin:8px 4px 0">${catOf(c)==='skola'?'Fiksna cijena: plaća se samo mjesečni iznos, bez obzira na broj i vrstu treninga.':`Dijete je u školi tenisa: mjesečni iznos pokriva onoliko treninga u satima škole koliko je dana škole označeno u mjesecu, ostalo se naplaćuje po cjenovniku.`}</p>`:''}
- ${S.kpriceOk&&active(S.types).length?`<h3 style="margin:18px 4px 6px">Posebne cijene treninga (KM/h)</h3><div class="rows set"><div class="item">${active(S.types).map(t=>{const cp=(S.kprice[c.id]||{})[t.id];return `<div class="kprow"><div class="grow"><div class="t">${esc(t.name)}</div><div class="s">opća cijena ${num(t.price)}</div></div><input data-change="kprice" data-kid="${c.id}" data-id="${t.id}" inputmode="decimal" placeholder="${num(t.price)}" value="${cp!=null?num(cp):''}" aria-label="Posebna cijena ${esc(t.name)}"></div>`}).join('')}</div></div><p class="hint">Prazno polje znači da važi opća cijena. Posebna cijena važi za nove unose, a stari treninzi zadržavaju cijenu s kojom su sačuvani.</p>`:''}
- <button class="btn" data-act="report" data-id="${c.id}">Izvještaj djeteta ›</button>`};
 V.trn=()=>{const t=S.trainers.find(x=>x.id===TRNID);if(!t){view='pset';PSET='treneri';return V.pset()}
  const self=t.id===me.id;
  return `<div class="bar sub"><button class="back" data-act="back">${I.left}Treneri</button></div><h2>${esc(t.name)}</h2><div class="s" style="margin:-6px 4px 10px;color:var(--muted)">${t.role==='superadmin'?'Superadmin':t.role==='direktor'?'Direktor':'Trener'}${t.archived?' · <span style="color:var(--danger)">blokiran</span>':''}</div>
@@ -1639,7 +1646,7 @@ function analyzeRows(rows){
 function impSheet(){
  const list=IMP&&IMP.rows;const n=list?list.filter(r=>r.st==='ok').length:0,nf=list?list.filter(r=>r.st==='fee').length:0;
  openSheet(`<p class="sh-title">Uvoz djece</p>
- <p class="muted" style="margin-top:0">Izaberite svoj Excel fajl – svaki podatak u svojoj koloni. Ako prvi red ima nazive (npr. <b>Ime i prezime, Ime roditelja, Email, Telefon, Mjesečna uplata</b>), kolone mogu biti bilo kojim redom, a mogu biti i odvojene kolone „Ime“ i „Prezime“. Bez naziva vrijedi redoslijed iz predloška. Prazna polja su dozvoljena. Za dijete koje već postoji dopunjavaju se samo prazna polja (roditelj, email, telefon) i mjesečna uplata – već upisani podaci se ne mijenjaju.</p>
+ <p class="muted" style="margin-top:0">Izaberite svoj Excel fajl – svaki podatak u svojoj koloni. Ako prvi red ima nazive (npr. <b>Ime i prezime, Ime roditelja, Email, Telefon, Mjesečna uplata</b>), kolone mogu biti bilo kojim redom, a mogu biti i odvojene kolone „Ime“ i „Prezime“. Bez naziva vrijedi redoslijed iz predloška. Prazna polja su dozvoljena. Za dijete koje već postoji dopunjavaju se samo prazna polja (roditelj, email, telefon) i mjesečna uplata – već upisani podaci se ne mijenjaju.${S.kartOk?' <b>Predložak</b> sadrži svu djecu i polja kartona (datum rođenja, škola, roditelji, ljekarsko…): popunite ga na računaru i uvezite – popunjena polja kartona se ažuriraju, a prazna ćelija ne briše postojeći podatak. Kolonu ID ne mijenjajte.':''}</p>
  <label class="btn" style="text-align:center;cursor:pointer;margin-top:4px">Izaberi fajl (Excel .xlsx ili .csv)<input type="file" accept=".xlsx,.xls,.csv,.txt" data-change="impfile" hidden></label>
  <div class="ef"><label>…ili zalijepite redove iz Excela / Google Sheets<textarea id="imptxt" rows="4" placeholder="Amar Hodžić&#9;Selma Hodžić&#9;selma@mail.com&#9;061 123 456&#9;50"></textarea></label></div>
  <div class="yn" style="margin-top:8px"><button class="btn" data-act="imptpl">Preuzmi predložak</button><button class="btn" data-act="impparse">Pregledaj</button></div>
@@ -1648,6 +1655,71 @@ function impSheet(){
  <button class="btn ghost" data-act="close">Zatvori</button>`);
 }
 function loadXLSX(){return new Promise((res,rej)=>{if(window.XLSX)return res(window.XLSX);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>rej(new Error('Ne mogu učitati čitač Excel fajlova. Provjerite internet ili sačuvajte fajl kao CSV.'));document.head.appendChild(s)})}
+
+/* ---------- Excel: karton polja u predlošku, izvozu i uvozu ---------- */
+const KXH=[['id','ID (ne mijenjati)'],['name','Ime i prezime'],['parent','Glavni kontakt (ime roditelja/staratelja)'],['phone','Telefon glavnog kontakta'],['email','Email'],['fee','Mjesečna uplata (KM)'],
+ ['datum_rodjenja','Datum rođenja'],['mjesto_rodjenja','Mjesto rođenja'],['adresa','Adresa stanovanja'],['skola','Škola'],['trenira_od','Trenira od (mm.gggg)'],
+ ['otac_ime','Ime oca'],['otac_tel','Telefon oca'],['majka_ime','Ime majke'],['majka_tel','Telefon majke'],['glavni','Glavni kontakt je (otac/majka)'],
+ ['ljekarsko','Ljekarsko (DA/NE)'],['ljek_izdato','Ljekarsko izdato'],['ljek_vazi_do','Ljekarsko važi do'],['ljek_upozori','Upozori prije isteka (DA/NE)'],
+ ['alergije','Alergije / napomene'],['prethodni_klub','Prethodni klub / trener'],['uspjesi','Sportski uspjesi'],['dodatno','Dodatne informacije']];
+const KXL={datum_rodjenja:'datum rođenja',mjesto_rodjenja:'mjesto rođenja',adresa:'adresa',skola:'škola',trenira_od:'trenira od',otac_ime:'otac',otac_tel:'telefon oca',majka_ime:'majka',majka_tel:'telefon majke',glavni:'glavni kontakt',ljekarsko:'ljekarsko',ljek_izdato:'ljekarsko izdato',ljek_vazi_do:'ljekarsko važi do',ljek_upozori:'upozorenje',alergije:'alergije',prethodni_klub:'prethodni klub',uspjesi:'uspjesi',dodatno:'dodatne informacije'};
+const dmy=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):'';
+function kxRows(){const kids=active(S.children).sort(byName);const yn=v=>v===true?'DA':v===false?'NE':'';
+ return [KXH.map(h=>h[1]),...kids.map(c=>{const k=KK(c.id),f=(S.fee||{})[c.id];
+  return [c.id,c.name,c.parent||'',c.phone||'',c.email||'',f!=null?f:'',dmy(k.datum_rodjenja),k.mjesto_rodjenja||'',k.adresa||'',k.skola||'',k.trenira_od?k.trenira_od.slice(5,7)+'.'+k.trenira_od.slice(0,4):'',
+   k.otac_ime||'',k.otac_tel||'',k.majka_ime||'',k.majka_tel||'',k.glavni||'',yn(k.ljekarsko),dmy(k.ljek_izdato),dmy(k.ljek_vazi_do),k.ljek_upozori?'DA':'',k.alergije||'',k.prethodni_klub||'',k.uspjesi||'',k.dodatno||'']})]}
+async function kxDownload(fn){const rows=kxRows();
+ try{const X=await loadXLSX();const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=KXH.map((h,i)=>({wch:i===0?10:Math.max(14,Math.min(34,h[1].length+2))}));
+  for(let r=1;r<rows.length;r++)for(let c=0;c<KXH.length;c++){const a=X.utils.encode_cell({r,c});if(ws[a])ws[a].t='s'}
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Djeca');X.writeFile(wb,fn+'.xlsx')}
+ catch(e){const csv='﻿'+rows.map(r=>r.map(v=>{v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=fn+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000)}
+ return rows.length-1}
+function kxParseDate(v){v=String(v||'').trim().replace(/\.$/,'');if(!v)return '';let m,d,mo,y;
+ if(m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)){y=+m[1];mo=+m[2];d=+m[3]}
+ else if(m=v.match(/^(\d{1,2})\s*[.\/-]\s*(\d{1,2})\s*[.\/-]\s*(\d{2,4})$/)){d=+m[1];mo=+m[2];y=+m[3];if(v.includes('/')&&mo>12&&d<=12){const t=d;d=mo;mo=t}}
+ else return null;
+ if(y<100)y+=y<=30?2000:1900;const dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d||y<1950||y>2100)return null;
+ return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+function kxParseMonth(v){v=String(v||'').trim().replace(/\.$/,'');if(!v)return '';let m;
+ if(m=v.match(/^(\d{1,2})\s*[.\/-]\s*(\d{4})$/))return +m[1]>=1&&+m[1]<=12?m[2]+'-'+String(+m[1]).padStart(2,'0')+'-01':null;
+ if(m=v.match(/^(\d{4})-(\d{1,2})$/))return +m[2]>=1&&+m[2]<=12?m[1]+'-'+String(+m[2]).padStart(2,'0')+'-01':null;
+ const d=kxParseDate(v);return d?d.slice(0,8)+'01':null}
+function kxBool(v){v=String(v||'').trim().toLowerCase();if(!v)return '';if(/^(da|d|yes|y|1|x|✓|true|izvršeno|izvrseno)$/.test(v))return true;if(/^(ne|n|no|0|false)$/.test(v))return false;return null}
+function kxCols(hdr){const hd=hdr.map(x=>String(x).toLowerCase().replace(/\s+/g,' ').trim()),used=new Set(),M={};
+ const f=(k,re)=>{const i=hd.findIndex((x,j)=>!used.has(j)&&re.test(x));if(i>=0){used.add(i);M[k]=i}};
+ f('id',/^id\b/);f('glavni',/glavni kontakt je/);f('otac_tel',/(telefon|tel\b|mob|broj).*(oca|otac)/);f('majka_tel',/(telefon|tel\b|mob|broj).*majk/);
+ f('otac_ime',/ime oca|^otac$|^otac\b(?!.*telefon)/);f('majka_ime',/ime majke|^majka$|^majka\b(?!.*telefon)/);
+ f('datum_rodjenja',/datum ro/);f('mjesto_rodjenja',/mjesto ro/);f('adresa',/adres|stanovanj/);f('skola',/škol|skol/);f('trenira_od',/trenira.*od|od kada/);
+ f('ljek_izdato',/izdat/);f('ljek_vazi_do',/važi|vazi|istek/);f('ljek_upozori',/upozor/);f('ljekarsko',/ljekarsk|uvjerenj/);
+ f('alergije',/alergij|posebne napomen/);f('prethodni_klub',/prethodni/);f('uspjesi',/uspjes|uspjeh/);f('dodatno',/dodatn/);
+ const skip=hd.findIndex((x,j)=>!used.has(j)&&/koliko dugo/.test(x));if(skip>=0)used.add(skip);
+ return {M,used}}
+const _analyzeBase=analyzeRows;
+analyzeRows=function(rows){
+ if(!rows.length||!S.kartOk)return _analyzeBase(rows);
+ const hasH=/ime|prezime|roditelj|mail|telefon|dijete|datum|id/i.test(rows[0].join(' '));if(!hasH)return _analyzeBase(rows);
+ const {M,used}=kxCols(rows[0]);if(!Object.keys(M).length)return _analyzeBase(rows);
+ const h2=rows[0].map((x,i)=>used.has(i)?'':x),base=_analyzeBase([h2,...rows.slice(1)]),data=rows.slice(1);
+ const byId=new Map(S.children.map(c=>[c.id,c]));
+ return base.map((r,i)=>{const row=data[i]||[],cell=k=>M[k]!=null?String(row[M[k]]??'').trim():'';const kart={},errs=[];
+  ['mjesto_rodjenja','adresa','skola','otac_ime','otac_tel','majka_ime','majka_tel','alergije','prethodni_klub','uspjesi','dodatno'].forEach(k=>{const v=cell(k);if(v)kart[k]=v});
+  ['datum_rodjenja','ljek_izdato','ljek_vazi_do'].forEach(k=>{const v=cell(k);if(!v)return;const d=kxParseDate(v);if(d)kart[k]=d;else errs.push(KXL[k]+' „'+v+'“')});
+  {const v=cell('trenira_od');if(v){const d=kxParseMonth(v);if(d)kart.trenira_od=d;else errs.push('trenira od „'+v+'“')}}
+  ['ljekarsko','ljek_upozori'].forEach(k=>{const v=cell(k);if(!v)return;const b=kxBool(v);if(b===null)errs.push(KXL[k]+' „'+v+'“ (DA ili NE)');else kart[k]=b});
+  {const v=cell('glavni').toLowerCase();if(v){if(/otac|oca/.test(v))kart.glavni='otac';else if(/majk/.test(v))kart.glavni='majka';else errs.push('glavni kontakt „'+v+'“ (otac ili majka)')}}
+  if(r.st==='err')return r;
+  if(errs.length)return Object.assign(r,{st:'err',msg:'neispravno: '+errs.join(', ')});
+  const idc=cell('id'),ch=idc&&byId.get(idc);
+  if(ch&&r.st==='ok'){r.st='skip';r.id=ch.id;r.upd=r.upd||{};r.msg='već postoji';if(r.name&&r.name!==ch.name)r.upd.ime=r.name}
+  if(ch&&!r.id)r.id=ch.id;
+  if(r.st==='ok'){r.kart=kart;if(Object.keys(kart).length)r.msg=(r.msg?r.msg+'; ':'')+'s kartonom';return r}
+  if(!r.id)return r;
+  const cur=KK(r.id),diff={};Object.keys(kart).forEach(k=>{if(String(cur[k]??'')!==String(kart[k]))diff[k]=kart[k]});
+  r.kart=diff;const n=Object.keys(diff).length;
+  if(n||(r.upd&&Object.keys(r.upd).length)){if(r.st==='skip'){r.st='fee';r.msg='već postoji'}
+   if(n)r.msg=r.msg+(r.msg.includes('–')?'; ':' – ')+'karton: '+Object.keys(diff).map(k=>KXL[k]).join(', ');
+   if(r.upd&&r.upd.ime)r.msg+=(r.msg.includes('–')?'; ':' – ')+'novo ime';}
+  return r})};
 
 /* ---------- uređivanje treninga (direktor) ---------- */
 function editSheet(){
@@ -1788,7 +1860,7 @@ const A={
    ask(`Trajno obrisati „${esc(it.name)}“?`,txt,'Obriši trajno',()=>guard(null,()=>fin(false)))},
  pdelgo:(d,el)=>{const v=($('#delconf')||{}).value||'';if(norm(v)!==norm(PDEL.name)){toast('Ime se ne poklapa');return}guard(el,()=>PDEL.fin(true),'Brišem…')},
  pset:d=>{PSET=d.k;if(d.k==='uklonjeno')UK={loaded:false};view='pset';render(true)},
- kidpage:d=>{KIDID=d.id;KIDFROM=d.from||null;if(KIDFROM)SAVEDY.izvjestaj=window.scrollY;view='kid';render(true)},
+ kidpage:d=>{KIDID=d.id;KIDFROM=d.from||null;KSEC=d.sec||null;if(KIDFROM)SAVEDY.izvjestaj=window.scrollY;view='kid';render(true)},
  trnpage:d=>{TRNID=d.id;view='trn';render(true)},
  cpause:d=>{const c=S.children.find(x=>x.id===d.id);if(!c)return;const toActive=pausedNow(c.id);
    const go=()=>guard(null,async()=>{await q(sb.rpc('postavi_pauzu_djeteta',{p_dijete:c.id,p_aktivno:toActive}));const pz=await q(sb.from('djeca_pauze').select('*'));S.pauses=pz.map(z=>({kid:z.dijete_id,od:z.od,do:z.do_||null}));render();toast(toActive?'Dijete je ponovo aktivno':'Dijete je na pauzi')});
@@ -1929,13 +2001,13 @@ const A={
  uact:d=>{const u=S.trainers.find(x=>x.id===d.id);if(!u)return;const on=u.archived;
    confirmYN(on?`Odobriti pristup za ${esc(u.name)}?`:`Blokirati pristup za ${esc(u.name)}?`,on?'':'Više se neće moći prijaviti. Stari unosi i izvještaji ostaju. Pristup možete vratiti dugmetom „Odobri“.',()=>guard(null,async()=>{await q(sb.from('profili').update({aktivan:on}).eq('id',u.id).select('id').single());u.archived=!on;render();toast(on?'Pristup odobren':'Pristup blokiran')}),!on)},
  imp:()=>{IMP=null;impSheet()},
- kidexp:(d,el)=>guard(el,async()=>{const kids=active(S.children).sort(byName);
+ kidexp:(d,el)=>guard(el,async()=>{if(S.kartOk){const n=await kxDownload('djeca-'+sarDate(Date.now()));toast(`Izvezeno ${n} djece`);return}const kids=active(S.children).sort(byName);
    const rows=[['Ime i prezime','Ime roditelja','Email','Telefon','Mjesečna uplata (KM)'],...kids.map(c=>{const f=(S.fee||{})[c.id];return[c.name,c.parent||'',c.email||'',c.phone||'',f!=null?f:'']})];
    const fn='djeca-'+sarDate(Date.now());
    try{const X=await loadXLSX();const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:26},{wch:22},{wch:28},{wch:16},{wch:20}];const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Djeca');X.writeFile(wb,fn+'.xlsx')}
    catch(e){const csv='\ufeff'+rows.map(r=>r.map(v=>{v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=fn+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000)}
    toast(`Izvezeno ${kids.length} djece`)},'Pripremam…'),
- imptpl:(d,el)=>guard(el,async()=>{const rows=[['Ime i prezime','Ime roditelja','Email','Telefon','Mjesečna uplata (KM)'],['Amar Hodžić','Selma Hodžić','selma@primjer.ba','061 123 456',50],['Lejla Begić','Emir Begić','','062 987 654','']];
+ imptpl:(d,el)=>guard(el,async()=>{if(S.kartOk){await kxDownload('predlozak-djeca-'+sarDate(Date.now()));toast('Predložak sadrži svu djecu – dopunite ga i uvezite');return}const rows=[['Ime i prezime','Ime roditelja','Email','Telefon','Mjesečna uplata (KM)'],['Amar Hodžić','Selma Hodžić','selma@primjer.ba','061 123 456',50],['Lejla Begić','Emir Begić','','062 987 654','']];
    try{const X=await loadXLSX();const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:24},{wch:22},{wch:28},{wch:16},{wch:20}];const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Djeca');X.writeFile(wb,'predlozak-djeca.xlsx')}
    catch(e){const csv='\ufeff'+rows.map(r=>r.join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='predlozak-djeca.csv';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),1000)}},'Pripremam…'),
  impparse:()=>{const t=$('#imptxt').value;if(!t.trim())return toast('Zalijepite redove ili izaberite fajl');IMP={rows:analyzeRows(splitRows(t))};impSheet()},
@@ -1947,8 +2019,11 @@ const A={
    let bad=0,nu=0,badU=0;S.fee=S.fee||{};
    await Promise.all(IMP.rows.filter(r=>r.st==='fee'&&Object.keys(r.upd).length).map(r=>q(sb.from('djeca').update(r.upd).eq('id',r.id).select('*').single()).then(x=>{const i=S.children.findIndex(c=>c.id===r.id);if(i>=0)S.children[i]=mapC(x);nu++}).catch(()=>{badU++})));
    await Promise.all(fees.map(f=>q(sb.rpc('postavi_clanarinu',{p_dijete:f.id,p_iznos:f.fee})).then(()=>{S.fee[f.id]=Math.round(f.fee*100)/100}).catch(()=>{bad++})));
+   const kr=IMP.rows.filter(r=>(r.st==='ok'||r.st==='fee')&&r.kart&&Object.keys(r.kart).length);let nk=0,bk=0;
+   for(const r of kr){const id=r.id||byName.get(r.name.toLowerCase());if(!id){bk++;continue}try{await q(sb.rpc('sacuvaj_karton',{p_dijete:id,p:r.kart}));nk++}catch(e){bk++}}
+   if(nk){try{await loadBase()}catch(e){}}
    IMP=null;closeSheet();render();
-   toast([ins.length?`Uvezeno ${ins.length} djece`:'',nu?`dopunjeno ${nu} djece`:'',fees.length-bad?`upisano ${fees.length-bad} mjesečnih uplata`:'',bad?`${bad} uplata nije sačuvano`:'',badU?`${badU} djece nije dopunjeno`:''].filter(Boolean).join(', '))},'Uvozim…'),
+   toast([ins.length?`Uvezeno ${ins.length} djece`:'',nk?`karton ažuriran za ${nk} djece`:'',bk?`${bk} kartona nije sačuvano`:'',nu?`dopunjeno ${nu} djece`:'',fees.length-bad?`upisano ${fees.length-bad} mjesečnih uplata`:'',bad?`${bad} uplata nije sačuvano`:'',badU?`${badU} djece nije dopunjeno`:''].filter(Boolean).join(', '))},'Uvozim…'),
  send:d=>sendTo(d.k),
  chtog:(d,el)=>{const c=S.children.find(x=>x.id===d.id);if(!c)return;const on=!c.ch.includes(d.k);
    const next=on?[...c.ch,d.k]:c.ch.filter(k=>k!==d.k);const prev=c.ch;c.ch=['email','viber','whatsapp'].filter(k=>next.includes(k));
@@ -2209,6 +2284,97 @@ async function switchMode(m,t,n){VM={m,t:t||null,n:n||''};saveVM();closeSheet();
  try{await loadBase();await loadMonth(true)}catch(e){toast(errText(e))}
  view=isDir()?'pregled':'unos';render(true);toast(m==='admin'?'Adminski pristup':m==='dir'?'Pogled direktora · samo pregled':'Pogled trenera '+(n||'')+' · samo pregled')}
 
+
+/* ---------- lični karton djeteta (samo direktor i superadmin) ---------- */
+let KSEC=null;
+const KF=['datum_rodjenja','mjesto_rodjenja','adresa','skola','trenira_od','otac_ime','otac_tel','majka_ime','majka_tel','glavni','ljekarsko','ljek_izdato','ljek_vazi_do','ljek_upozori','alergije','prethodni_klub','uspjesi','dodatno'];
+const kd=v=>v?String(v).slice(0,10):'';
+async function loadKarton(){try{const r=await q(sb.from('djeca_karton').select('*'));S.kart={};r.forEach(x=>{const o={};KF.forEach(f=>{o[f]=x[f]==null?null:(/datum|trenira|izdato|vazi/.test(f)?kd(x[f]):x[f])});S.kart[x.dijete_id]=o});S.kartOk=true}catch(e){S.kart={};S.kartOk=false}}
+const KK=id=>(S.kart&&S.kart[id])||{};
+const plY=n=>n%10===1&&n%100!==11?'godina':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?'godine':'godina';
+const plM=n=>n%10===1&&n%100!==11?'mjesec':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?'mjeseca':'mjeseci';
+function kAge(d){if(!d)return null;const t=today();let a=+t.slice(0,4)-+d.slice(0,4);if(t.slice(5)<d.slice(5))a--;return a>=0&&a<100?a:null}
+function kStaz(d){if(!d)return '';const t=today();let m=(+t.slice(0,4)-+d.slice(0,4))*12+(+t.slice(5,7)-+d.slice(5,7));if(m<0)return 'počinje '+d.slice(5,7)+'.'+d.slice(0,4);if(m<1)return 'manje od mjesec dana';
+ const y=Math.floor(m/12),mm=m%12;return [y?y+' '+plY(y):'',mm?mm+' '+plM(mm):''].filter(Boolean).join(' i ')}
+const kDays=d=>d?Math.round((Date.parse(d+'T12:00:00Z')-Date.parse(today()+'T12:00:00Z'))/864e5):null;
+function kLjekWarn(id){const k=KK(id);if(!k.ljekarsko||!k.ljek_vazi_do)return null;const n=kDays(k.ljek_vazi_do);return n<=30?n:null}
+function ljekAlerts(){if(!isDir()||!S.kartOk)return '';const L=active(S.children).filter(c=>KK(c.id).ljek_upozori).map(c=>({c,n:kLjekWarn(c.id)})).filter(x=>x.n!=null).sort((a,b)=>a.n-b.n);
+ if(!L.length)return '';return `<div class="kalert"><div class="kat"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20zM12 10v4M12 17h.01"/></svg> Ljekarsko ${L.some(x=>x.n<0)?'isteklo ili ističe':'ističe uskoro'}</div>${L.map(({c,n})=>`<button class="kar" data-act="kidpage" data-id="${c.id}" data-sec="zdravlje"><span>${esc(c.name)}</span><span>${fmtDate(KK(c.id).ljek_vazi_do).replace(/\.$/,'')} · ${n<0?'isteklo':n===0?'ističe danas':'za '+n+' '+(n===1?'dan':'dana')} ›</span></button>`).join('')}</div>`}
+const kIn=(c,f,label,type,ph,extra)=>{const k=KK(c.id);let v=k[f]==null?'':k[f];if(type==='month'&&v)v=String(v).slice(0,7);
+ return `<label>${label}<input data-change="kf" data-id="${c.id}" data-f="${f}" type="${type||'text'}" ${type==='tel'?'inputmode="tel"':''} placeholder="${ph||''}" value="${esc(v)}" ${extra||''}></label>`};
+const kTa=(c,f,label,ph)=>`<label>${label}<textarea data-change="kf" data-id="${c.id}" data-f="${f}" rows="3" placeholder="${ph||''}">${esc(KK(c.id)[f]||'')}</textarea></label>`;
+const KSN={licni:'Lični podaci',roditelji:'Roditelji i kontakt',zdravlje:'Zdravlje',naplata:'Treninzi i naplata',ostalo:'Ostalo'};
+const KSI={licni:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',roditelji:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M15.5 14.6c3 .1 6 1.6 6 4.9"/>',zdravlje:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',naplata:'<circle cx="12" cy="12" r="8.5"/><path d="M5 7.5c3 1.5 4 4 4 4.5s-1 3-4 4.5M19 7.5c-3 1.5-4 4-4 4.5s1 3 4 4.5"/>',ostalo:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>'};
+const kIc=s=>`<span class="ksi"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${KSI[s]}</svg></span>`;
+function kSum(c,s){const k=KK(c.id),j=a=>a.filter(Boolean).join(' · ');
+ if(s==='licni')return j([k.datum_rodjenja&&fmtDate(k.datum_rodjenja).replace(/\.$/,''),k.mjesto_rodjenja,k.skola])||'Datum rođenja, adresa, škola…';
+ if(s==='roditelji')return j([c.parent&&(c.parent+(c.phone?' '+c.phone:'')),k.otac_ime&&k.glavni!=='otac'?'otac '+k.otac_ime:'',k.majka_ime&&k.glavni!=='majka'?'majka '+k.majka_ime:''])||'Glavni kontakt, otac, majka, email';
+ if(s==='zdravlje'){const w=kLjekWarn(c.id);return k.ljekarsko==null?'Ljekarsko nije upisano':k.ljekarsko?('Ljekarsko: DA'+(k.ljek_vazi_do?' · važi do '+fmtDate(k.ljek_vazi_do).replace(/\.$/,''):'')+(w!=null?(w<0?' · isteklo':' · ističe za '+w+' d.'):'')):'Ljekarsko: NE'}
+ if(s==='naplata'){const f=S.fee&&S.fee[c.id];return j([c.free?'besplatni treninzi':f!=null?km(f)+' mjesečno':'bez mjesečnog iznosa',!c.free?catName(catOf(c)):'',pauseSince(c.id)?'pauza':''])}
+ return j([k.prethodni_klub&&'prethodni klub',k.uspjesi&&'uspjesi',k.dodatno&&'dodatne informacije'])||'Prethodni klub, uspjesi, dodatne informacije'}
+const kWarnSum=(c,s)=>s==='zdravlje'&&(KK(c.id).ljekarsko===false||kLjekWarn(c.id)!=null);
+V.kid=()=>{const c=S.children.find(x=>x.id===KIDID);if(!c||c.archived){view='pset';PSET='djeca';KSEC=null;return V.pset()}
+ if(KSEC)return kidSec(c,KSEC);
+ const k=KK(c.id),age=kAge(k.datum_rodjenja),st=k.trenira_od?kStaz(k.trenira_od):'',ps=pauseSince(c.id),w=kLjekWarn(c.id);
+ const meta=[age!=null?age+' '+plY(age):'',k.trenira_od?'trenira od '+k.trenira_od.slice(5,7)+'.'+k.trenira_od.slice(0,4)+(st?' ('+st+')':''):''].filter(Boolean).join(' · ');
+ const chips=[ps?'<span class="kch w">Pauza</span>':'<span class="kch g">Aktivan</span>',c.free?'<span class="kch b">Besplatno</span>':`<span class="kch b">${catName(catOf(c))}</span>`,k.ljekarsko===false?'<span class="kch w">Ljekarsko nije izvršeno</span>':'',w!=null?`<span class="kch w">Ljekarsko ${w<0?'isteklo':'ističe za '+w+' d.'}</span>`:''].join('');
+ const tel=String(c.phone||'').replace(/[^\d+]/g,'');
+ return `<div class="bar sub"><button class="back" data-act="back">${I.left}${KIDFROM==='izvjestaj'?'Izvještaj':'Djeca'}</button></div>
+ <div class="card khd"><div class="khr"><span class="kav">${esc(initials(c.name))}</span><div class="grow"><h2>${esc(c.name)}</h2>${meta?`<div class="kmeta">${meta}</div>`:''}</div></div><div class="kchips">${chips}</div>
+ <div class="g2b">${tel?`<a class="btn" href="tel:${tel}">Pozovi roditelja</a>`:`<button class="btn" data-act="ksec" data-s="roditelji">Dodaj kontakt</button>`}<button class="btn" data-act="report" data-id="${c.id}">Izvještaj</button></div></div>
+ ${S.kartOk?'':`<p class="hint">Za lične podatke, roditelje i zdravlje pokrenite SQL dodatak v25.</p>`}
+ ${Object.keys(KSN).filter(s=>S.kartOk||s==='naplata').map(s=>`<button class="ksec" data-act="ksec" data-s="${s}">${kIc(s)}<span class="grow"><b>${KSN[s]}</b><small class="${kWarnSum(c,s)?'kw':''}">${esc(kSum(c,s))}</small></span><span class="acc-i">${I.chev}</span></button>`).join('')}
+ <button class="btn ghost kdel" data-act="rm" data-k="children" data-id="${c.id}">Ukloni dijete</button>`};
+function kidSec(c,s){const k=KK(c.id);let b='';
+ if(s==='licni')b=`<div class="rows set"><div class="item">
+  <label>Ime i prezime<input data-change="cname" data-id="${c.id}" value="${esc(c.name)}"></label>
+  <div class="g2">${kIn(c,'datum_rodjenja','Datum rođenja','date')}${kIn(c,'mjesto_rodjenja','Mjesto rođenja','text','npr. Zenica')}</div>
+  ${kIn(c,'adresa','Adresa stanovanja','text','Ulica i broj')}${kIn(c,'skola','Škola koju pohađa','text','npr. OŠ …')}
+  ${kIn(c,'trenira_od','Trenira tenis od','month')}
+  ${k.trenira_od?`<div class="kauto">Trenira ${kStaz(k.trenira_od)} – računa se samo</div>`:''}
+  ${k.datum_rodjenja&&kAge(k.datum_rodjenja)!=null?`<div class="kauto">${kAge(k.datum_rodjenja)} ${plY(kAge(k.datum_rodjenja))}</div>`:''}</div></div>`;
+ if(s==='roditelji'){const sw=w=>`<span class="kswl">glavni kontakt<button class="swt sm ${k.glavni===w?'on':''}" data-act="kglav" data-id="${c.id}" data-w="${w}" role="switch" aria-checked="${k.glavni===w}" aria-label="Glavni kontakt ${w}"><i></i></button></span>`;
+  b=`<div class="rows set"><div class="item"><div class="kbt">Glavni kontakt ${k.glavni?`<span class="kch g">${k.glavni}</span>`:''}</div>
+  <div class="g2"><label>Ime i prezime<input data-change="kgl" data-id="${c.id}" data-f="roditelj" value="${esc(c.parent)}" class="${k.glavni?'klk':''}"></label><label>Telefon<input data-change="kgl" data-id="${c.id}" data-f="telefon" type="tel" inputmode="tel" value="${esc(c.phone)}" class="${k.glavni?'klk':''}"></label></div>
+  <p class="hint" style="margin:6px 0 0">Obavezno polje. Možete ga upisati i ručno (npr. staratelj); tada se prekidači kod oca i majke isključe.</p></div></div>
+  <div class="rows set"><div class="item"><div class="kbt">Otac ${sw('otac')}</div><div class="g2">${kIn(c,'otac_ime','Ime','text','Ime i prezime')}${kIn(c,'otac_tel','Telefon','tel','06x …')}</div></div></div>
+  <div class="rows set"><div class="item"><div class="kbt">Majka ${sw('majka')}</div><div class="g2">${kIn(c,'majka_ime','Ime','text','Ime i prezime')}${kIn(c,'majka_tel','Telefon','tel','06x …')}</div></div></div>
+  <div class="rows set"><div class="item"><label>Email za izvještaj<input data-change="cemail" data-id="${c.id}" type="email" value="${esc(c.email)}" placeholder="roditelj@email.com"></label><div class="kbt" style="margin-top:10px">Izvještaj se šalje</div>${chanRow(c,'chtog')}</div></div>`}
+ if(s==='zdravlje')b=`<div class="rows set"><div class="item"><div class="kbt">Ljekarsko uvjerenje</div>
+  <div class="evseg kseg"><button class="${k.ljekarsko===true?'on':''}" data-act="kljek" data-id="${c.id}" data-v="1">DA</button><button class="${k.ljekarsko===false?'on w':''}" data-act="kljek" data-id="${c.id}" data-v="0">NE</button></div>
+  ${k.ljekarsko?`<div class="g2" style="margin-top:4px">${kIn(c,'ljek_izdato','Izdato','date')}${kIn(c,'ljek_vazi_do','Važi do','date')}</div>
+  <button class="kcbr" data-act="kupoz" data-id="${c.id}"><span class="kcb ${k.ljek_upozori?'on':''}">${k.ljek_upozori?I.check:''}</span><span>Upozori me 30 dana prije isteka<small>Upozorenje se vidi na vrhu Pregleda</small></span></button>`:''}
+  ${kTa(c,'alergije','Alergije / posebne napomene','npr. alergija na polen')}</div></div>`;
+ if(s==='ostalo')b=`<div class="rows set"><div class="item">${kTa(c,'prethodni_klub','Prethodni klub / trener','')}${kTa(c,'uspjesi','Sportski uspjesi','')}${kTa(c,'dodatno','Dodatne informacije od značaja','')}</div></div>`;
+ if(s==='naplata'){const ps=pauseSince(c.id);
+  b=`<div class="rows set"><div class="item"><div class="g2"><label>Mjesečno (KM)${c.free?`<input class="feeoff" type="text" value="Besplatni treninzi" disabled>`:`<input data-change="cfee" data-id="${c.id}" type="text" inputmode="decimal" placeholder="npr. 50" value="${S.fee&&S.fee[c.id]!=null?num(S.fee[c.id]):''}">`}</label><label class="frl">Besplatno<span class="frsw"><button class="swt ${c.free?'on':''}" data-act="cfree" data-id="${c.id}" role="switch" aria-checked="${c.free}" aria-label="Besplatni treninzi"><i></i></button></span></label></div></div></div>
+  <div class="card swcard" style="margin-top:12px"><div class="swrow"><div class="grow"><div class="t">Aktivno na treninzima</div><div class="s">${ps?`<span style="color:#b26a00">Pauza od ${fmtDate(ps)} – ne pojavljuje se u Unosu i ne duguje mjesečnu uplatu</span>`:'Pojavljuje se u Unosu treninga'}</div></div><button class="swt ${ps?'':'on'}" data-act="cpause" data-id="${c.id}" role="switch" aria-checked="${!ps}" aria-label="Aktivno"><i></i></button></div></div>
+  ${catBox(c)}
+  ${!c.free&&S.fee&&S.fee[c.id]!=null?`<p class="hint" style="margin:8px 4px 0">${catOf(c)==='skola'?'Fiksna cijena: plaća se samo mjesečni iznos, bez obzira na broj i vrstu treninga.':`Dijete je u školi tenisa: mjesečni iznos pokriva onoliko treninga u satima škole koliko je dana škole označeno u mjesecu, ostalo se naplaćuje po cjenovniku.`}</p>`:''}
+  ${S.kpriceOk&&active(S.types).length?`<h3 style="margin:18px 4px 6px">Posebne cijene treninga (KM/h)</h3><div class="rows set"><div class="item">${active(S.types).map(t=>{const cp=(S.kprice[c.id]||{})[t.id];return `<div class="kprow"><div class="grow"><div class="t">${esc(t.name)}</div><div class="s">opća cijena ${num(t.price)}</div></div><input data-change="kprice" data-kid="${c.id}" data-id="${t.id}" inputmode="decimal" placeholder="${num(t.price)}" value="${cp!=null?num(cp):''}" aria-label="Posebna cijena ${esc(t.name)}"></div>`}).join('')}</div></div><p class="hint">Prazno polje znači da važi opća cijena. Posebna cijena važi za nove unose, a stari treninzi zadržavaju cijenu s kojom su sačuvani.</p>`:''}`}
+ return `<div class="bar sub"><button class="back" data-act="back">${I.left}${esc(c.name)}</button></div><h2>${KSN[s]}</h2>${b}`}
+async function kSave(id,p,msg){await q(sb.rpc('sacuvaj_karton',{p_dijete:id,p}));
+ const[r,c]=await Promise.all([q(sb.from('djeca_karton').select('*').eq('dijete_id',id)),q(sb.from('djeca').select('*').eq('id',id).single())]);
+ if(r&&r[0]){const o={};KF.forEach(f=>{o[f]=r[0][f]==null?null:(/datum|trenira|izdato|vazi/.test(f)?kd(r[0][f]):r[0][f])});S.kart[id]=o}
+ const i=S.children.findIndex(x=>x.id===id);if(i>=0&&c)S.children[i]=mapC(c);if(msg)toast(msg)}
+function kRun(id,p,msg){const y=window.scrollY;return kSave(id,p,msg).then(()=>{render();window.scrollTo(0,y)}).catch(e=>{toast(errText(e));render();window.scrollTo(0,y)})}
+Object.assign(A,{
+ ksec:d=>{KSEC=d.s;SAVEDY.kid=window.scrollY;render(true)},
+ kglav:d=>{const c=S.children.find(x=>x.id===d.id),k=KK(d.id);if(!c)return;
+  if(k.glavni===d.w){return kRun(d.id,{glavni:null},'Prekidač isključen – glavni kontakt ostaje upisan')}
+  const nm=k[d.w+'_ime']||'',tl=k[d.w+'_tel']||'';if(!nm&&!tl){toast('Prvo upišite ime ili telefon ('+(d.w==='otac'?'otac':'majka')+')');return}
+  const cur=(c.parent||'')+(c.phone?', '+c.phone:'');const go=()=>kRun(d.id,{glavni:d.w},'Glavni kontakt: '+(nm||tl));
+  if((c.parent||c.phone)&&(c.parent!==nm||c.phone!==tl))confirmYN('Promijeniti glavni kontakt?',`Glavni kontakt je sada <b>${esc(cur)}</b>. Biće zamijenjen sa <b>${esc([nm,tl].filter(Boolean).join(', '))}</b>.`,()=>{closeSheet();go()});else go()},
+ kljek:d=>{const k=KK(d.id),v=d.v==='1';kRun(d.id,{ljekarsko:k.ljekarsko===v?null:v})},
+ kupoz:d=>{const k=KK(d.id);kRun(d.id,{ljek_upozori:!k.ljek_upozori},!k.ljek_upozori?'Upozorenje uključeno':'Upozorenje isključeno')}
+});
+Object.assign(C,{
+ kf:t=>{const id=t.dataset.id,f=t.dataset.f;let v=t.value.trim();if(f==='trenira_od'&&v)v=v.slice(0,7)+'-01';
+  if(String(KK(id)[f]??'')===v)return;kRun(id,{[f]:v||null})},
+ kgl:t=>{const id=t.dataset.id,f=t.dataset.f,c=S.children.find(x=>x.id===id);if(!c)return;const v=t.value.trim(),old=f==='roditelj'?c.parent:c.phone;if(v===old)return;
+  if(f==='roditelj'&&!v&&old){t.value=old;toast('Glavni kontakt se ne može obrisati');return}
+  kRun(id,{[f]:v},KK(id).glavni?'Glavni kontakt upisan ručno – prekidač kod roditelja isključen':null)}
+});
 
 /* ---------- start ---------- */
 if(!sb){$('#main').innerHTML='<div class="empty">Aplikacija se ne može učitati. Provjerite internet vezu i osvježite stranicu.</div>'}
