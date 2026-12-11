@@ -509,6 +509,8 @@ input.klk{background:var(--brand2);border-color:#b9d3b0}
 .kdl{padding:4px 14px}.kdr{display:flex;justify-content:space-between;gap:12px;padding:10px 0;font-size:14.5px}.kdr+.kdr{border-top:1px solid var(--line)}
 .kdr span{color:var(--muted);flex:none}.kdr b{font-weight:600;text-align:right;word-break:break-word}.kdr a{color:var(--brand)}
 .kprn{display:flex;justify-content:space-between;width:100%;font:inherit;font-weight:700;font-size:14.5px;text-align:left;cursor:pointer}
+.kgone{background:#fdecea;color:var(--danger);border-radius:14px;padding:12px 14px;margin:12px 0 4px;font-weight:600;font-size:14.5px}
+.kdelz{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}.kdtr{color:#fff!important;background:var(--danger);border-color:var(--danger)}
 </style>
 </head>
 <body>
@@ -2410,8 +2412,14 @@ V.kand=()=>{const p=(S.prij||[]).find(x=>x.id===KANDID);if(!p){view='pset';PSET=
  <div class="seclbl">Podaci o igraču</div><div class="card kdl">${kRow('Datum rođenja',p.dob&&fmtDate(p.dob).replace(/\.$/,''))}${kRow('Mjesto rođenja',p.mr)}${kRow('Adresa',p.adr)}${kRow('Škola',p.sk)}${kRow('Trenira tenis',p.tod?'od '+p.tod.slice(5,7)+'.'+p.tod.slice(0,4)+' ('+kStaz(p.tod)+')':'još ne trenira')}</div>
  <div class="seclbl">Roditelji</div><div class="card kdl">${p.oi||p.ot?`<div class="kdr"><span>Otac</span><b>${esc(p.oi)} ${tel(p.ot)}</b></div>`:''}${p.mi||p.mt?`<div class="kdr"><span>Majka</span><b>${esc(p.mi)} ${tel(p.mt)}</b></div>`:''}</div>
  ${p.al||p.pk||p.us||p.dod?`<div class="seclbl">Zdravlje i ostalo</div><div class="card kdl">${kRow('Alergije / napomene',p.al)}${kRow('Prethodni klub / trener',p.pk)}${kRow('Sportski uspjesi',p.us)}${kRow('Dodatne informacije',p.dod)}</div>`:''}
- ${p.st==='primljeno'?`<button class="btn big ok" data-act="kidpage" data-id="${p.kid}">Otvori karton djeteta ›</button>`:p.st==='odbijeno'?`<button class="btn" data-act="kandst" data-v="pregledano">Vrati među kandidate</button>`:
- `<button class="btn big ok" data-act="kandprimi">Primi u klub</button><div class="g2b"><button class="btn" data-act="kandst" data-v="${p.st==='novo'?'pregledano':'novo'}">${p.st==='novo'?'Označi pregledano':'Označi kao novo'}</button><button class="btn danger" data-act="kandodb">Odbij</button></div>`}`};
+ ${(()=>{const c=p.kid&&S.children.find(x=>x.id===p.kid);return p.st==='primljeno'&&c&&c.archived?`<div class="kgone">Dijete je uklonjeno iz kluba.</div>`:''})()}
+ ${p.st==='primljeno'?((c=>c&&!c.archived?`<button class="btn big ok" data-act="kidpage" data-id="${p.kid}">Otvori karton djeteta ›</button>`:'')(p.kid&&S.children.find(x=>x.id===p.kid))):p.st==='odbijeno'?`<button class="btn" data-act="kandst" data-v="pregledano">Vrati među kandidate</button>`:
+ `<button class="btn big ok" data-act="kandprimi">Primi u klub</button><div class="g2b"><button class="btn" data-act="kandst" data-v="${p.st==='novo'?'pregledano':'novo'}">${p.st==='novo'?'Označi pregledano':'Označi kao novo'}</button><button class="btn danger" data-act="kandodb">Odbij</button></div>`}
+ ${isSuper()?kandDelBtns(p):''}`};
+function kandDelBtns(p){const c=p.kid&&S.children.find(x=>x.id===p.kid);
+ return `<div class="kdelz">${p.st==='primljeno'&&c&&c.archived?`<button class="btn kdtr" data-act="kandtrajno">Trajno obriši dijete i prijavu</button>`:''}
+ <button class="btn ghost kdel" data-act="kandpdel">Obriši prijavu</button>
+ <p class="hint">${p.st==='primljeno'&&c&&!c.archived?'Briše se samo prijava – dijete ostaje u klubu sa svim podacima.':p.st==='primljeno'&&c&&c.archived?'„Obriši prijavu“ briše samo prijavu. „Trajno obriši“ briše i dijete, karton, treninge i uplate – ne može se vratiti.':'Brisanje vidi i može samo superadmin.'}</p></div>`}
 function kandPrimiSheet(){const p=S.prij.find(x=>x.id===KANDID);if(!p)return;
  openSheet(`<p class="sh-title">Primi u klub</p><p class="muted" style="margin-top:0">${esc(p.name)} postaje dijete u klubu, s već popunjenim kartonom.</p>
  <p class="vmlbl">Način naplate</p><div class="evseg">${CATS.map(x=>`<button class="${KPR.cat===x[0]&&!KPR.free?'on':''}" data-act="kprcat" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
@@ -2427,6 +2435,17 @@ Object.assign(A,{
   if(p&&p.st==='novo'){p.st='pregledano';q(sb.rpc('prijava_status',{p_id:p.id,p_status:'pregledano'})).catch(()=>{p.st='novo'})}view='kand';render(true)},
  kandst:d=>{const p=S.prij.find(x=>x.id===KANDID);if(!p)return;const old=p.st;p.st=d.v;render();q(sb.rpc('prijava_status',{p_id:p.id,p_status:d.v})).then(()=>toast(d.v==='novo'?'Označeno kao novo':d.v==='pregledano'&&old==='odbijeno'?'Vraćeno među kandidate':'Označeno kao pregledano')).catch(e=>{p.st=old;render();toast(errText(e))})},
  kandodb:()=>{const p=S.prij.find(x=>x.id===KANDID);if(!p)return;confirmYN('Odbiti prijavu?',`Prijava „${esc(p.name)}“ prelazi u arhivu. Kasnije je možete vratiti među kandidate.`,async()=>{try{await q(sb.rpc('prijava_status',{p_id:p.id,p_status:'odbijeno'}));p.st='odbijeno';view='pset';PSET='djeca';render(true);toast('Prijava odbijena')}catch(er){toast(errText(er))}},true)},
+ kandpdel:()=>{const p=S.prij.find(x=>x.id===KANDID);if(!p)return;
+  ask(`Obrisati prijavu „${esc(p.name)}“?`,p.st==='primljeno'?'Briše se samo prijava. Dijete (ako je još u klubu) ostaje sa svim podacima.':'Prijava se briše i ne može se vratiti.','Obriši',()=>guard(null,async()=>{await q(sb.rpc('obrisi_prijavu',{p_id:p.id}));S.prij=S.prij.filter(x=>x.id!==p.id);KTAB='kand';PSET='djeca';view='pset';closeSheet();render(true);toast('Prijava obrisana')}))},
+ kandtrajno:()=>{const p=S.prij.find(x=>x.id===KANDID);if(!p)return;const c=S.children.find(x=>x.id===p.kid);
+  const fin=async force=>{await q(sb.rpc('obrisi_prijavu_trajno',{p_id:p.id,p_sa_treninzima:!!force}));S.prij=S.prij.filter(x=>x.id!==p.id);S.children=S.children.filter(x=>x.id!==p.kid);if(S.kart)delete S.kart[p.kid];
+   if(force){S.entries=S.entries.filter(e=>e.childId!==p.kid);UK={loaded:false}}KTAB='kand';PSET='djeca';view='pset';closeSheet();render(true);toast('Trajno obrisano')};
+  ask(`Trajno obrisati „${esc(p.name)}“?`,'Ovo se ne može vratiti. Briše se dijete, njegov karton, mjesečna uplata i prijava.','Obriši trajno',()=>guard(null,async()=>{
+   try{await fin(false)}catch(e){const m=String(e&&e.message||'').match(/ima (\d+) treninga/);if(!m)throw e;const n=+m[1];
+    openSheet(`<p class="sh-title" style="color:var(--danger)">Trajno obrisati „${esc(p.name)}“ s treninzima?</p><p class="muted" style="margin-top:0">Dijete ima <b>${n} treninga</b>. Brisanjem nestaju i svi njegovi treninzi, uplate i mjesečna uplata, a mijenjaju se iznosi u Pregledu za te mjesece. Prije brisanja aplikacija sama napravi backup.</p>
+     <label class="ef">Za potvrdu upišite ime djeteta: <b>${esc(c?c.name:p.name)}</b><input id="delconf" autocomplete="off"></label>
+     <button class="btn big" style="background:var(--danger);color:#fff;border-color:var(--danger)" data-act="pdelgo">Obriši trajno sa treninzima</button><button class="btn ghost" data-act="close">Otkaži</button>`);
+    PDEL={fin,name:c?c.name:p.name}}}))},
  kandprimi:()=>{KPR={cat:'kombinovano',fee:'',free:false};kandPrimiSheet()},
  kprcat:d=>{const i=$('#kprfee');if(i)KPR.fee=i.value;KPR.cat=d.v;KPR.free=false;kandPrimiSheet()},
  kprfree:()=>{const i=$('#kprfee');if(i)KPR.fee=i.value;KPR.free=!KPR.free;kandPrimiSheet()},
