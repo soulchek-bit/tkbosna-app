@@ -511,6 +511,7 @@ input.klk{background:var(--brand2);border-color:#b9d3b0}
 .kprn{display:flex;justify-content:space-between;width:100%;font:inherit;font-weight:700;font-size:14.5px;text-align:left;cursor:pointer}
 .kgone{background:#fdecea;color:var(--danger);border-radius:14px;padding:12px 14px;margin:12px 0 4px;font-weight:600;font-size:14.5px}
 .kdelz{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}.kdtr{color:#fff!important;background:var(--danger);border-color:var(--danger)}
+.pv{background:var(--brand2);color:var(--brand);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:12px;line-height:1.4}.pv b{font-weight:700}
 </style>
 </head>
 <body>
@@ -627,7 +628,7 @@ function errText(e){
 }
 const nn=v=>v==null?null:+v;
 const mapE=r=>({id:r.id,date:r.datum,childId:r.dijete_id,trainerId:r.trener_id,typeId:r.vrsta_id,typeName:r.naziv_vrste,hours:+r.sati,price:nn(r.cijena_po_satu),amount:r.opravdano?0:(nn(r.iznos)||0),ts:Date.parse(r.kreirano)||0,from:r.vrijeme_od?String(r.vrijeme_od).slice(0,5):'',to:r.vrijeme_do?String(r.vrijeme_do).slice(0,5):'',courtId:r.teren_id||null,cG:r.teren_granica?String(r.teren_granica).slice(0,5):'',cP1:nn(r.teren_cijena_prije),cP2:nn(r.teren_cijena_poslije),cFree:!!r.teren_besplatno,helpers:r.pomocni||[],trEdit:r.trener_izmjena?Date.parse(r.trener_izmjena):0,abs:!!r.izostanak,exc:!!r.izostanak&&!!r.opravdano,skm:!!r.termin_skole});
-const mapC=r=>({id:r.id,name:r.ime,parent:r.roditelj||'',email:r.email_roditelja||'',phone:r.telefon_roditelja||'',ch:Array.isArray(r.kanali)?r.kanali:[],archived:!r.aktivno,free:!!r.besplatno,cat:r.kategorija||null});
+const mapC=r=>({id:r.id,name:r.ime,parent:r.roditelj||'',email:r.email_roditelja||'',phone:r.telefon_roditelja||'',ch:Array.isArray(r.kanali)?r.kanali:[],archived:!r.aktivno,free:!!r.besplatno,cat:r.kategorija||null,created:r.kreirano||null});
 const mapT=r=>({id:r.id,name:r.naziv,price:nn(r.cijena_po_satu),color:r.boja||'#999',archived:!r.aktivno,order:r.redoslijed||0,inSchool:r.u_skoli!==false});
 const mapP=r=>({id:r.id,name:r.ime,role:r.uloga,email:r.email||'',archived:!r.aktivan,paused:r.pauza_od?String(r.pauza_od).slice(0,10):null,hidden:!!r.sakriven,phone:r.telefon||'',note:r.napomena||''});
 const mapCourt=r=>({id:r.id,name:r.naziv,lim:r.granica?String(r.granica).slice(0,5):'16:00',p1:nn(r.cijena_prije),p2:nn(r.cijena_poslije),archived:!r.aktivno});
@@ -687,7 +688,7 @@ async function loadBase(){
  S.kprice={};(kp||[]).forEach(r=>{(S.kprice[r.dijete_id]=S.kprice[r.dijete_id]||{})[r.vrsta_id]=+r.cijena});S.kpriceOk=!!kp;
  S.schoolDays=(sd||[]).map(r=>r.datum).sort();S.schoolHrs={};(sd||[]).forEach(r=>{if(r.od)S.schoolHrs[r.datum]={od:String(r.od).slice(0,5),do:r.do_?String(r.do_).slice(0,5):'23:59'}});S.excused=(ex||[]).map(r=>({kid:r.dijete_id,date:r.datum}));S.feeHist=(fh||[]).map(r=>({kid:r.dijete_id,od:r.od,iznos:r.iznos==null?null:+r.iznos}));
  S.courts=(ct||[]).map(mapCourt);if(fb)S.free=fb;if(mn)S.manual=mn;S.courtsOk=!!ct;S.pauses=(pz||[]).map(z=>({kid:z.dijete_id,od:z.od,do:z.do_||null}));
- if(isDir())await Promise.all([loadEvents(),loadKarton(),loadPrijave()]);
+ if(isDir())await Promise.all([loadEvents(),loadKarton(),loadPrijave(),loadStavke()]);
  const p0=(st&&st[0])||{};
  S.trenerVidiCijene=p0.treneri_vide_cijene!==false;
  S.durations=Array.isArray(p0.trajanja)&&p0.trajanja.length?p0.trajanja.map(Number).sort((a,b)=>a-b):HOURS.slice();
@@ -728,7 +729,8 @@ const inSchoolHrs=e=>{const h=S.schoolHrs&&S.schoolHrs[e.date];if(!h||!e.from)re
 function charge(id,m,es){
  const fee=feeFor(id,m),tr=es.slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.from||'').localeCompare(b.from||'')||a.ts-b.ts);
  const R={fee,school:fee!=null,quota:quotaFor(m),used:0,inc:new Set(),why:{},abs:[],exc:[],days:[],extra:0,extraN:0,trSum:sum(tr,e=>e.amount)};
- if(!R.school){R.extra=R.trSum;R.extraN=tr.filter(e=>!e.exc).length;R.total=r2m(R.extra);return R}
+ R.items=itemsFor(id,m);R.itemsSum=r2m(sum(R.items,x=>x.amount));
+ if(!R.school){R.extra=R.trSum;R.extraN=tr.filter(e=>!e.exc).length;R.total=r2m(R.extra+R.itemsSum);return R}
  const td=today(),sd=new Set((S.schoolDays||[]).filter(d=>d.startsWith(m))),ex=new Set((S.excused||[]).filter(x=>x.kid===id).map(x=>x.date)),ev=[];
  const elig=e=>e.skm||((type(e.typeId)||{}).inSchool!==false&&sd.has(e.date)&&inSchoolHrs(e));
  const byD=groupBy(tr.filter(elig),e=>e.date);
@@ -740,7 +742,7 @@ function charge(id,m,es){
  tr.forEach(e=>{if(e.exc)return;if(elig(e))ev.push({date:e.date,from:e.from||'',e});else if(fixed)R.inc.add(e.id);else{R.extra+=e.amount;R.extraN++;R.why[e.id]=(type(e.typeId)||{}).inSchool===false?'vrsta':'van'}});
  ev.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
  ev.forEach(x=>{if(R.used<R.quota){R.used++;if(!x.abs)R.inc.add(x.e.id)}else if(!x.abs){if(fixed)R.inc.add(x.e.id);else{R.extra+=x.e.amount;R.extraN++;R.why[x.e.id]='preko'}}});
- R.total=r2m((fee||0)+R.extra);return R}
+ R.total=r2m((fee||0)+R.extra+R.itemsSum);return R}
 const paysOf=(id,m)=>(S.payments||[]).filter(p=>p.kid===id&&p.month===m);
 const entriesOf=(id,m)=>(m===month?S.entries:(S.hist&&S.hist[m])||[]).filter(e=>e.childId===id&&e.date.startsWith(m));
 function balance(id,m){m=m||month;
@@ -838,9 +840,9 @@ function render(scroll){
  $('#who').innerHTML=esc(me.name)+(VO()?`<span class="vmtag">${VM.m==='tr'?'trener':'direktor'}</span>`:'');
  const tabs=isDir()?[['pregled','Pregled',I.chart],['rv','Radno',I.clock],['djeca','Izvještaji',I.doc],['unos','Unos',I.plus],['postavke','Postavke',I.gear]].concat(isSuper()?[['admin','Admin',I.shield]]:[])
                   :[['unos','Unos',I.plus],['moji','Moji unosi',I.list]];
- const ok=tabs.map(t=>t[0]).concat(['sati'],isDir()?['izvjestaj','radno','lista','pset','kid','trn','tdet','tbez','evt','eodr','eedit','evy','kand']:[]);
+ const ok=tabs.map(t=>t[0]).concat(['sati'],isDir()?['izvjestaj','radno','lista','pset','kid','trn','tdet','tbez','evt','eodr','eedit','evy','kand','stv']:[]);
  if(!ok.includes(view))view=tabs[0][0];
- const act=(view==='pset'||view==='kid'||view==='trn'||view==='evt'||view==='eodr'||view==='eedit'||view==='evy'||view==='kand')?'postavke':(view==='tdet'||view==='tbez')?'djeca':view==='sati'?'unos':view==='radno'?(radnoFrom==='lista'?'pregled':radnoFrom==='trn'?'postavke':'rv'):view==='lista'?'pregled':view==='izvjestaj'?(reportFrom==='pregled'||reportFrom==='admin'?reportFrom:'djeca'):view;
+ const act=(view==='pset'||view==='kid'||view==='trn'||view==='evt'||view==='eodr'||view==='eedit'||view==='evy'||view==='kand'||view==='stv')?'postavke':(view==='tdet'||view==='tbez')?'djeca':view==='sati'?'unos':view==='radno'?(radnoFrom==='lista'?'pregled':radnoFrom==='trn'?'postavke':'rv'):view==='lista'?'pregled':view==='izvjestaj'?(reportFrom==='pregled'||reportFrom==='admin'?reportFrom:'djeca'):view;
  $('#nav').innerHTML=tabs.map(t=>`<button class="${t[0]===act?'on':''}" data-act="go" data-v="${t[0]}">${t[2]}${t[1]}</button>`).join('');
  let body;try{body=V[view]()}catch(e){console.error(e);body=`<div class="loading" style="padding-top:12vh"><div class="offic">!</div><h2 style="margin:10px 0 4px">Greška u prikazu</h2><p class="muted" style="margin:0 0 6px">Pošaljite ovu poruku Amiru:</p><p class="hint" style="word-break:break-word;user-select:text">${esc(view+': '+(e&&e.message||e)+' '+((e&&e.stack||'').split('\n')[1]||''))}</p><button class="btn big ok" data-act="reload">Osvježi</button></div>`}
  $('#main').innerHTML=(isSuper()&&S.paused?`<div class="pbanner">Aplikacija je pauzirana – treneri i direktor nemaju pristup. <button data-act="go" data-v="admin">Admin</button></div>`:'')+body;
@@ -901,6 +903,7 @@ function backTarget(){
  if(view==='kid'&&KSEC){if(INBACK)KSEC=null;return 'kid'}
  if(view==='kid'&&KIDFROM)return KIDFROM;
  if(view==='kid'||view==='trn'||view==='kand')return 'pset';
+ if(view==='stv'){if(INBACK){PSET='stavke';STE=null}return 'pset'}
  if(view==='evt'){PSET='eventi';return 'pset'}
  if(view==='eodr')return EOFROM==='evy'?'evy':'evt';
  if(view==='evy'){PSET='eventi';return 'pset'}
@@ -1037,8 +1040,8 @@ V.pregled=()=>{
  const es=S.entries.filter(e=>e.date.startsWith(month)&&(!trFilter||e.trainerId===trFilter));
  const trOpts=S.trainers.filter(t=>t.id===trFilter||(!t.hidden&&!hiddenTr(t.id)&&(!t.archived||S.entries.some(e=>e.trainerId===t.id&&e.date.startsWith(month))))).sort(byName);
  let h=`<div class="bar"><h2>Pregled</h2><input type="month" class="mth" data-change="month" value="${month}"></div>${ljekAlerts()}${isDir()&&prijNew()?`<button class="kalert kprn" data-act="kgoprij"><span>${prijNewTxt()} preko obrasca</span><span>›</span></button>`:''}<div class="r6030"><select data-change="tr"><option value="">Svi treneri</option>${trOpts.map(t=>`<option value="${t.id}" ${trFilter===t.id?'selected':''}>${esc(t.name)}${t.archived||t.hidden?' (neaktivan)':''}</option>`).join('')}</select><button class="fbtn" data-act="reload">Osvježi</button></div>`;
- const trB=r2m(sum(es,ba)),fk=(!trFilter&&isDir()&&S.fee)?S.children.map(c=>({c,f:feeFor(c.id,month)})).filter(x=>x.f!=null&&x.f>0):[],fs=r2m(sum(fk,x=>x.f));
- h+=`<div class="kpis"><div class="kpi main"><span>${trFilter?'Naplativi treninzi':'Za naplatu'} · ${monthLabel(month)}</span><b>${km(trB+fs)}</b>${fk.length?`<div class="kbd"><span>Mjesečni iznosi (${kidsN(fk.length)})</span><span>${km(fs)}</span></div><div class="kbd"><span>Naplativi treninzi</span><span>${km(trB)}</span></div>`:''}</div>
+ const trB=r2m(sum(es,ba)),fk=(!trFilter&&isDir()&&S.fee)?S.children.map(c=>({c,f:feeFor(c.id,month)})).filter(x=>x.f!=null&&x.f>0):[],fs=r2m(sum(fk,x=>x.f)),sv=(!trFilter&&isDir())?stvRevenue(month):[],ss=r2m(sum(sv,x=>x.sum));
+ h+=`<div class="kpis"><div class="kpi main"><span>${trFilter?'Naplativi treninzi':'Za naplatu'} · ${monthLabel(month)}</span><b>${km(trB+fs+ss)}</b>${fk.length||sv.length?`<div class="kbd"><span>Mjesečni iznosi (${kidsN(fk.length)})</span><span>${km(fs)}</span></div><div class="kbd"><span>Naplativi treninzi</span><span>${km(trB)}</span></div>`+sv.map(x=>`<div class="kbd"><span>${esc(x.name)} (${kidsN(x.n)})</span><span>${km(x.sum)}</span></div>`).join(''):''}</div>
   </div>${kpi4(tStats(es))}`;
  if(!es.length)return h+`<div class="empty">Nema unosa za odabrani period.</div>`;
  const td=es.filter(e=>e.date===today());
@@ -1326,7 +1329,7 @@ V.izvjestaj=()=>{
  <div class="report"><div class="rp-club">${esc(CFG.club)}</div><h2>Mjesečni izvještaj o treninzima</h2><div class="muted">Period: ${monthLabel(month)}</div>
  <div class="rp-meta"><div><span>Dijete</span><b>${esc(c.name)}</b></div><div><span>Roditelj</span><b>${esc(c.parent||'—')}</b></div><div><span>Broj treninga</span><b>${es.length}</b></div><div><span>Ukupno sati</span><b>${hrs(sum(es,e=>e.hours))}</b></div></div>`;
  const ln=(l,v)=>`<div class="rp-sub"><span>${l}</span><b>${v}</b></div>`;
- const totBlock=(C.fee!=null?ln(`Mjesečni iznos${C.fixed?' (fiksno)':C.school?` (do ${C.quota} treninga)`:''}`,km(C.fee)):'')+(C.school?(C.extraN?ln(`Dodatni treninzi (naplaćuju se)`,km(C.extra)):''):(C.fee!=null&&es.length?ln('Treninzi',km(C.extra)):''))+
+ const totBlock=(C.fee!=null?ln(`Mjesečni iznos${C.fixed?' (fiksno)':C.school?` (do ${C.quota} treninga)`:''}`,km(C.fee)):'')+(C.school?(C.extraN?ln(`Dodatni treninzi (naplaćuju se)`,km(C.extra)):''):((C.fee!=null||C.items.length)&&es.length?ln('Treninzi',km(C.extra)):''))+C.items.map(it=>ln(esc(it.name),km(it.amount))).join('')+
   (B.carry>0.004?ln('Dug iz ranijih mjeseci','+ '+km(B.carry)):B.carry<-0.004?ln('Pretplata iz ranijih mjeseci','− '+km(-B.carry)):'')+
   `<div class="rp-total"><span>Za platiti za ${monthLabel(month)}</span><b>${km(Math.max(0,B.due))}</b></div>`+
   (Math.abs(B.carry)>0.004?`<div class="rp-note">${km(C.total)} ${monthLabel(month).split(' ')[0].toLowerCase()} ${B.carry>0?'+':'−'} ${km(Math.abs(B.carry))} ${B.carry>0?'dug':'pretplata'} iz ranijih mjeseci</div>`:'')+
@@ -1372,7 +1375,8 @@ function reportText(){
  if(es.length)t+=`\nUkupno: ${es.length} treninga, ${hrs(sum(es,e=>e.hours))}`;
  if(C.fee!=null)t+=`\nMjesečni iznos${C.fixed?' (fiksno)':C.school?` (do ${C.quota} treninga)`:''}: ${km(C.fee)}`;
  if(C.school){t+=`\nŠkola tenisa: iskorišteno ${C.used} od ${C.quota} termina`+(C.abs.length?` (${C.abs.length} neopravdano propušteno)`:'');if(C.extraN)t+=`\nDodatni treninzi (naplaćuju se): ${km(C.extra)}`}
- else if(C.fee!=null&&es.length)t+=`\nTreninzi: ${km(C.extra)}`;
+ else if((C.fee!=null||C.items.length)&&es.length)t+=`\nTreninzi: ${km(C.extra)}`;
+ C.items.forEach(it=>{t+=`\n${it.name}: ${km(it.amount)}`});
  if(B.carry>0.004)t+=`\nDug iz ranijih mjeseci: ${km(B.carry)}`;else if(B.carry<-0.004)t+=`\nPretplata iz ranijih mjeseci: −${km(-B.carry)}`;
  if(B.paid>0)t+=`\nUplaćeno: ${km(B.paid)}`;
  t+=`\nUKUPNO ZA UPLATU: ${km(T.total)}`;
@@ -1456,6 +1460,7 @@ V.postavke=()=>{
  h+=sec('postavke','eventi','Eventi',S.eventsOk?String(S.events.length):'',evList);
  if(S.courtsOk)h+=sec('postavke','tereni','Tereni',active(S.courts).length+'',()=>`<div class="rows set">`+active(S.courts).map(c=>`<div class="item"><div class="trow" style="grid-template-columns:1fr auto;align-items:end"><label>Naziv terena<input data-change="tcf" data-f="naziv" data-id="${c.id}" value="${esc(c.name)}"></label><button class="xbtn" data-act="tcrm" data-id="${c.id}" aria-label="Ukloni">✕</button></div><div class="g3c"><label>Granica<input type="time" data-change="tcf" data-f="granica" data-id="${c.id}" value="${c.lim}"></label><label>Prije (KM/h)<input inputmode="decimal" data-change="tcf" data-f="prije" data-id="${c.id}" value="${c.p1!=null?num(c.p1):''}"></label><label>Poslije (KM/h)<input inputmode="decimal" data-change="tcf" data-f="poslije" data-id="${c.id}" value="${c.p2!=null?num(c.p2):''}"></label></div><button class="linkbtn" data-act="tapply" data-id="${c.id}">Primijeni ove cijene na starije termine…</button></div>`).join('')+`<button class="addbtn" data-act="tcadd">+ Dodaj teren</button></div><p class="hint">Cijene su u KM po satu: prije i poslije granice (npr. 16:00). Termin koji prelazi granicu se dijeli. Nova cijena važi samo za nove termine.</p>`);
  if(S.kpriceOk)h+=sec('postavke','skola','Škola tenisa',`${(S.schoolDays||[]).filter(d=>d.startsWith(month)).length} dana · ${monthLabel(month)}`,()=>schoolSettings());
+ h+=sec('postavke','stavke','Stavke izvještaja',S.stvOk?String(S.stv.length):'',stvList);
  h+=sec('postavke','djeca','Djeca',active(S.children).length+(prijNew()?' · '+prijNewTxt():''),()=>KTAB==='kand'&&S.prijOk?kTabs()+kandList():kTabs()+`<div class="r6030 rcat2">${sbox(`<input id="cq" class="search" type="search" placeholder="Traži dijete…" autocomplete="off" value="${esc(CQ)}">`,'cq')}<select class="catsel" data-change="kcatf">${[['all','Sve kategorije'],...CATS.map(x=>[x[0],x[1]])].map(x=>`<option value="${x[0]}" ${KCATF===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="rows set">`+active(S.children).filter(c=>KCATF==='all'||(!c.free&&catOf(c)===KCATF)).sort(byName).map(c=>`<button class="row ckrow citem" data-act="kidpage" data-id="${c.id}" data-n="${esc(norm(c.name))}"><div class="grow t">${esc(c.name)}</div>${pausedNow(c.id)?'<span class="tag pz">pauza</span>':''}${c.free?'<span class="frtag">besplatno</span>':''}<span class="cic ${c.email?'on':''}">${CH.email.ic}</span><span class="cic ${c.phone?'on':''}"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span>${I.chev}</button>`).join('')+`<button class="addbtn" data-act="cadd">+ Dodaj dijete</button><button class="addbtn" data-act="imp" style="border-top:1px solid var(--line)">⇪ Uvezi djecu iz Excela / Google Sheets</button><button class="addbtn" data-act="kidexp" style="border-top:1px solid var(--line)">⇩ Izvezi svu djecu u Excel</button></div>`);
  const staff=active(S.trainers).filter(t=>t.role!=='superadmin');
  h+=sec('postavke','treneri','Treneri i uprava',staff.length+'',()=>`<div class="rows set">`+staff.map(t=>`<button class="row" data-act="trnpage" data-id="${t.id}"><div class="grow"><div class="t" ${t.paused?'style="color:var(--muted)"':''}>${esc(t.name)}${t.paused?'<span class="pztag">pauza</span>':''}</div><div class="s">${t.role==='superadmin'?'Superadmin':t.role==='direktor'?'Direktor':'Trener'}${t.email?' · '+esc(t.email):''}</div></div>${I.chev}</button>`).join('')+`<button class="addbtn" data-act="radd">+ Dodaj trenera</button></div>`);
@@ -2362,7 +2367,7 @@ function kidSec(c,s){const k=KK(c.id);let b='';
   <div class="card swcard" style="margin-top:12px"><div class="swrow"><div class="grow"><div class="t">Aktivno na treninzima</div><div class="s">${ps?`<span style="color:#b26a00">Pauza od ${fmtDate(ps)} – ne pojavljuje se u Unosu i ne duguje mjesečnu uplatu</span>`:'Pojavljuje se u Unosu treninga'}</div></div><button class="swt ${ps?'':'on'}" data-act="cpause" data-id="${c.id}" role="switch" aria-checked="${!ps}" aria-label="Aktivno"><i></i></button></div></div>
   ${catBox(c)}
   ${!c.free&&S.fee&&S.fee[c.id]!=null?`<p class="hint" style="margin:8px 4px 0">${catOf(c)==='skola'?'Fiksna cijena: plaća se samo mjesečni iznos, bez obzira na broj i vrstu treninga.':`Dijete je u školi tenisa: mjesečni iznos pokriva onoliko treninga u satima škole koliko je dana škole označeno u mjesecu, ostalo se naplaćuje po cjenovniku.`}</p>`:''}
-  ${S.kpriceOk&&active(S.types).length?`<h3 style="margin:18px 4px 6px">Posebne cijene treninga (KM/h)</h3><div class="rows set"><div class="item">${active(S.types).map(t=>{const cp=(S.kprice[c.id]||{})[t.id];return `<div class="kprow"><div class="grow"><div class="t">${esc(t.name)}</div><div class="s">opća cijena ${num(t.price)}</div></div><input data-change="kprice" data-kid="${c.id}" data-id="${t.id}" inputmode="decimal" placeholder="${num(t.price)}" value="${cp!=null?num(cp):''}" aria-label="Posebna cijena ${esc(t.name)}"></div>`}).join('')}</div></div><p class="hint">Prazno polje znači da važi opća cijena. Posebna cijena važi za nove unose, a stari treninzi zadržavaju cijenu s kojom su sačuvani.</p>`:''}`}
+  ${S.kpriceOk&&active(S.types).length?`<h3 style="margin:18px 4px 6px">Posebne cijene treninga (KM/h)</h3><div class="rows set"><div class="item">${active(S.types).map(t=>{const cp=(S.kprice[c.id]||{})[t.id];return `<div class="kprow"><div class="grow"><div class="t">${esc(t.name)}</div><div class="s">opća cijena ${num(t.price)}</div></div><input data-change="kprice" data-kid="${c.id}" data-id="${t.id}" inputmode="decimal" placeholder="${num(t.price)}" value="${cp!=null?num(cp):''}" aria-label="Posebna cijena ${esc(t.name)}"></div>`}).join('')}</div></div><p class="hint">Prazno polje znači da važi opća cijena. Posebna cijena važi za nove unose, a stari treninzi zadržavaju cijenu s kojom su sačuvani.</p>`:''}${kStavke(c)}`}
  return `<div class="bar sub"><button class="back" data-act="back">${I.left}${esc(c.name)}</button></div><h2>${KSN[s]}</h2>${b}`}
 async function kSave(id,p,msg){await q(sb.rpc('sacuvaj_karton',{p_dijete:id,p}));
  const[r,c]=await Promise.all([q(sb.from('djeca_karton').select('*').eq('dijete_id',id)),q(sb.from('djeca').select('*').eq('id',id).single())]);
@@ -2458,6 +2463,81 @@ Object.assign(A,{
 const prijNewTxt=()=>{const n=prijNew();return n===1?'1 nova prijava':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?n+' nove prijave':n+' novih prijava'};
 function kTabs(){if(!S.prijOk)return '';const n=prijNew();return `<div class="evseg ktabs"><button class="${KTAB!=='kand'?'on':''}" data-act="ktab" data-v="klub">U klubu · ${active(S.children).length}</button><button class="${KTAB==='kand'?'on':''}" data-act="ktab" data-v="kand">Kandidati${n?` <span class="knb">${n}</span>`:''}</button></div>`}
 Object.assign(A,{kgoprij:()=>{KTAB='kand';PSET='djeca';view='pset';render(true)}});
+
+/* ---------- predlošci stavki izvještaja (npr. godišnja članarina) ---------- */
+let STE=null;
+async function loadStavke(){try{const[p,v,d]=await Promise.all([q(sb.from('stavke_predlosci').select('*')),q(sb.from('stavke_verzije').select('*')),q(sb.from('stavke_djeca').select('*'))]);
+ const V=v.map(r=>({t:r.predlozak_id,od:String(r.od).slice(0,7),on:r.aktivan!==false,naziv:r.naziv,gn:r.godina_naziv||'bez',iznos:+r.iznos,mjesec:+r.mjesec,pon:r.ponavljanje||'godisnje',godina:r.godina!=null?+r.godina:null,kome:r.kome||'sva',nova:!!r.nova_djeca,prihod:r.prihod||'isti'}));
+ S.stv=p.map(r=>({id:r.id,ts:r.kreirano,vers:V.filter(x=>x.t===r.id).sort((a,b)=>a.od.localeCompare(b.od))})).filter(t=>t.vers.length).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
+ S.stvD={};d.forEach(r=>{S.stvD[r.predlozak_id+'|'+r.dijete_id]=!!r.ukljuceno});S.stvOk=true}
+ catch(e){S.stv=[];S.stvD={};S.stvOk=false}}
+const stvVer=(T,m)=>{let r=null;T.vers.forEach(v=>{if(v.od<=m)r=v});return r};
+const stvNow=T=>stvVer(T,month)||T.vers[0];
+const stvInc=(T,V,kid)=>{const x=(S.stvD||{})[T.id+'|'+kid];return V.kome==='sva'?x!==false:x===true};
+const kidFirstM=c=>c&&c.created?sarDate(Date.parse(c.created)).slice(0,7):null;
+const stvLabel=(V,y,isNew)=>{const ly=V.gn==='bez'?null:(V.gn==='sljedeca'&&!isNew)?y+1:y;return V.naziv+(ly?' '+ly:'')};
+function itemsFor(id,m){if(!S.stvOk||!S.stv||!S.stv.length)return [];const c=S.children.find(x=>x.id===id);if(!c||c.free)return [];
+ const y=+m.slice(0,4),mo=+m.slice(5,7),fm=kidFirstM(c),out=[];
+ if(fm&&fm>m)return out;
+ S.stv.forEach(T=>{const V=stvVer(T,m);if(!V||!V.on||!stvInc(T,V,id))return;
+  const reg=V.pon==='godisnje'?mo===V.mjesec:(V.godina===y&&V.mjesec===mo);
+  const isNew=!reg&&V.pon==='godisnje'&&V.nova&&fm===m&&fm>=T.vers[0].od;
+  if(reg||isNew)out.push({tid:T.id,name:stvLabel(V,y,isNew),amount:r2m(V.iznos),rev:V.prihod==='sljedeci'?addM(m,1):m})});
+ return out}
+function stvRevenue(P){const g={};if(!S.stvOk||!S.stv||!S.stv.length)return [];
+ active(S.children).forEach(c=>{[P,addM(P,-1)].forEach(m=>itemsFor(c.id,m).forEach(it=>{if(it.rev!==P)return;const k=it.name;g[k]=g[k]||{name:k,n:0,sum:0};g[k].n++;g[k].sum=r2m(g[k].sum+it.amount)}))});
+ return Object.values(g)}
+function stvNext(T){const V=stvNow(T);if(!V)return '';if(!V.on)return 'ne dodaje se više';let m=month;for(let i=0;i<24;i++){const W=stvVer(T,m);if(W&&W.on){const mo=+m.slice(5,7),y=+m.slice(0,4);if(W.pon==='godisnje'?mo===W.mjesec:(W.godina===y&&W.mjesec===mo))return 'sljedeće: izvještaj za '+monthLabel(m).toLowerCase()}m=addM(m,1)}return ''}
+function stvSum(T){const V=stvNow(T);if(!V)return '';const n=V.kome==='izabrana'?Object.keys(S.stvD||{}).filter(k=>k.startsWith(T.id+'|')&&S.stvD[k]).length:0;
+ const fut=T.vers.filter(v=>v.od>month).map(v=>`od ${v.od.slice(5,7)}.${v.od.slice(0,4)}: ${v.on?km(v.iznos):'ne dodaje se'}`);
+ return [km(V.iznos),'uz '+MJ[V.mjesec-1].toLowerCase()+(V.pon==='jednom'?' '+V.godina:''),V.pon==='godisnje'?'svake godine':'samo jednom',V.kome==='sva'?'sva djeca':kidsN(n)+' (izabrano)',V.nova&&V.pon==='godisnje'?'nova djeca uz prvi mjesec':'',V.on?'':'ne dodaje se više'].concat(fut).filter(Boolean).join(' · ')}
+function stvList(){if(!S.stvOk)return `<p class="hint">Za stavke izvještaja pokrenite SQL dodatak v28.</p>`;
+ return (S.stv.length?`<div class="card evcard">${S.stv.map(T=>{const V=stvNow(T);return `<button class="evrow" data-act="stvopen" data-id="${T.id}"><span class="grow"><b style="${V.on?'':'color:var(--muted)'}">${esc(V.naziv)}${V.gn!=='bez'?' …':''}</b><small>${esc(stvSum(T))}</small></span><span class="acc-i">${I.chev}</span></button>`}).join('')}</div>`:`<p class="hint">Još nema stavki. Primjer: godišnja članarina koja se dodaje uz izvještaj za decembar.</p>`)
+  +`<button class="btn" data-act="stvnew">+ Novi predložak</button><p class="hint">Stavka se dodaje u izvještaj izabranog mjeseca i ulazi u iznos za uplatu i saldo. Besplatnoj djeci se ne dodaje. Pojedino dijete se oslobađa u kartonu (Treninzi i naplata).</p>`}
+const stvSeg=(f,opts)=>`<div class="evseg" style="grid-template-columns:repeat(${opts.length},1fr)">${opts.map(([v,l])=>`<button class="${STE[f]===v?'on':''}" data-act="stvset" data-f="${f}" data-v="${v}">${l}</button>`).join('')}</div>`;
+V.stv=()=>{if(!STE){view='pset';PSET='stavke';return V.pset()}const T=STE.id&&S.stv.find(x=>x.id===STE.id);
+ const y=+STE.od.slice(0,4),ex=(()=>{let m=STE.od;for(let i=0;i<24;i++){const mo=+m.slice(5,7),yy=+m.slice(0,4);if(STE.pon==='godisnje'?mo===+STE.mjesec:(+STE.godina===yy&&mo===+STE.mjesec))return m;m=addM(m,1)}return null})();
+ const prev=ex?`Izgleda ovako: <b>${esc(stvLabel({naziv:STE.naziv||'Naziv',gn:STE.gn},+ex.slice(0,4),false))} · ${km(+String(STE.iznos).replace(',','.')||0)}</b> – izvještaj za ${monthLabel(ex).toLowerCase()}, u Pregledu: ${monthLabel(STE.prihod==='sljedeci'?addM(ex,1):ex).toLowerCase()}`:'Izabrani mjesec je prije „Važi od“ – stavka se neće dodati.';
+ const yrs=[y-1,y,y+1,y+2];
+ return `<div class="bar sub"><button class="back" data-act="back">${I.left}Stavke izvještaja</button></div><h2>${T?'Uredi predložak':'Novi predložak'}</h2>
+ <div class="rows set"><div class="item">
+  <label>Naziv stavke<input data-change="stvf" data-f="naziv" value="${esc(STE.naziv)}" placeholder="npr. Članarina za"></label>
+  <div class="kbt" style="margin-top:12px">Dodaj godinu u naziv</div>${stvSeg('gn',[['bez','bez'],['tekuca','tekuću'],['sljedeca','sljedeću']])}
+  <div class="g2" style="margin-top:6px"><label>Iznos (KM)<input data-change="stvf" data-f="iznos" inputmode="decimal" value="${esc(String(STE.iznos))}" placeholder="30"></label>
+  <label>Uz izvještaj za<select data-change="stvf" data-f="mjesec">${MJ.map((n,i)=>`<option value="${i+1}" ${+STE.mjesec===i+1?'selected':''}>${n}</option>`).join('')}</select></label></div>
+  <div class="kbt" style="margin-top:12px">Ponavlja se</div>${stvSeg('pon',[['godisnje','svake godine'],['jednom','samo jednom']])}
+  ${STE.pon==='jednom'?`<label style="margin-top:8px">Godina<select data-change="stvf" data-f="godina">${yrs.map(x=>`<option ${+STE.godina===x?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
+  <div class="kbt" style="margin-top:12px">Kome</div>${stvSeg('kome',[['sva','sva djeca'],['izabrana','izabrana djeca']])}
+  ${STE.pon==='godisnje'?`<div class="swrow" style="margin-top:10px"><div class="grow"><div class="t">Novoj djeci uz prvi izvještaj</div><div class="s">dijete koje počne npr. u martu dobije stavku u martu</div></div><button class="swt ${STE.nova?'on':''}" data-act="stvset" data-f="nova" data-v="${STE.nova?'':'1'}" role="switch" aria-checked="${!!STE.nova}" aria-label="Novoj djeci uz prvi izvještaj"><i></i></button></div>`:''}
+  <div class="kbt" style="margin-top:12px">U Pregledu se računa kao prihod</div>${stvSeg('prihod',[['isti','istog mjeseca'],['sljedeci','sljedećeg mjeseca']])}
+  <label style="margin-top:12px">${T?'Izmjena važi od izvještaja za':'Važi od izvještaja za'}<input type="month" data-change="stvf" data-f="od" value="${STE.od}"></label>
+  <div class="pv">${prev}</div>
+  ${T?`<p class="hint" style="margin:6px 0 0">Mjeseci prije izabranog ostaju sa starim nazivom i iznosom.</p>`:''}
+ </div></div>
+ ${STE.kome==='izabrana'?(T?`<div class="seclbl">Izabrana djeca</div><div class="card evcard">${active(S.children).filter(c=>!c.free).sort(byName).map(c=>{const on=(S.stvD||{})[T.id+'|'+c.id]===true;return `<div class="evk ${on?'on':''}"><button class="evcb" data-act="stvkid" data-id="${c.id}" role="checkbox" aria-checked="${on}" aria-label="${esc(c.name)}">${on?I.check:''}</button><span class="evkb" style="pointer-events:none"><span class="grow"><b>${esc(c.name)}</b></span></span></div>`}).join('')}</div>`:`<p class="hint">Djecu birate nakon što sačuvate predložak.</p>`):''}
+ <button class="btn big ok" data-act="stvsave">Sačuvaj</button>
+ ${T?`<button class="btn" data-act="stvstop">Prestani dodavati od izabranog mjeseca</button><button class="btn ghost kdel" data-act="stvdel">Obriši predložak potpuno</button>`:''}`};
+function kStavke(c){if(!S.stvOk||!S.stv||!S.stv.length)return '';
+ if(c.free)return `<h3 style="margin:18px 4px 6px">Stavke izvještaja</h3><p class="hint">Dijete ima besplatne treninge – stavke se ne dodaju.</p>`;
+ return `<h3 style="margin:18px 4px 6px">Stavke izvještaja</h3><div class="rows set"><div class="item">${S.stv.map(T=>{const V=stvNow(T);if(!V)return '';const on=stvInc(T,V,c.id);
+  return `<div class="swrow"><div class="grow"><div class="t">${esc(V.naziv)}${V.gn!=='bez'?' …':''}</div><div class="s">${on?esc(stvNext(T)||km(V.iznos)):V.kome==='sva'?'oslobođeno':'nije izabrano'} · ${km(V.iznos)}</div></div><button class="swt ${on?'on':''}" data-act="kstv" data-id="${c.id}" data-t="${T.id}" role="switch" aria-checked="${on}" aria-label="${esc(V.naziv)}"><i></i></button></div>`}).join('')}</div></div>`}
+Object.assign(A,{
+ stvnew:()=>{const m=month;STE={id:null,naziv:'Članarina za',gn:'sljedeca',iznos:'30',mjesec:12,pon:'godisnje',godina:+m.slice(0,4),kome:'sva',nova:true,prihod:'sljedeci',od:m};SAVEDY.pset=window.scrollY;view='stv';render(true)},
+ stvopen:d=>{const T=S.stv.find(x=>x.id===d.id);if(!T)return;const V=stvNow(T);STE={id:T.id,naziv:V.naziv,gn:V.gn,iznos:String(V.iznos),mjesec:V.mjesec,pon:V.pon,godina:V.godina||+month.slice(0,4),kome:V.kome,nova:V.nova,prihod:V.prihod,od:month>V.od?month:V.od};SAVEDY.pset=window.scrollY;view='stv';render(true)},
+ stvset:d=>{if(!STE)return;STE[d.f]=d.f==='nova'?!!d.v:d.v;keepY()},
+ stvkid:d=>{if(!STE||!STE.id)return;const k=STE.id+'|'+d.id,on=S.stvD[k]===true;S.stvD[k]=!on;if(on)delete S.stvD[k];keepY();
+  q(sb.rpc('postavi_stavku_djetetu',{p_predlozak:STE.id,p_dijete:d.id,p_ukljuceno:on?null:true})).catch(e=>{if(on)S.stvD[k]=true;else delete S.stvD[k];keepY();toast(errText(e))})},
+ stvsave:(d,el)=>{const p=stvPayload(true);if(!p)return;guard(el,async()=>{await q(sb.rpc('sacuvaj_predlozak',{p_id:STE.id,p}));await loadStavke();const od=STE.od;STE=null;PSET='stavke';view='pset';render(true);toast('Sačuvano – važi od izvještaja za '+monthLabel(od).toLowerCase())},'Čuvam…')},
+ stvstop:()=>{const p=stvPayload(false);if(!p)return;ask('Prestati dodavati stavku?',`Od izvještaja za ${monthLabel(STE.od).toLowerCase()} stavka se više ne dodaje. Raniji mjeseci ostaju kakvi jesu.`,'Prestani',()=>guard(null,async()=>{await q(sb.rpc('sacuvaj_predlozak',{p_id:STE.id,p}));await loadStavke();STE=null;PSET='stavke';view='pset';closeSheet();render(true);toast('Stavka se više ne dodaje')}))},
+ stvdel:()=>{if(!STE||!STE.id)return;ask('Obrisati predložak potpuno?','Stavka nestaje i iz svih ranijih izvještaja, a mijenjaju se i salda. Ako je samo želite zaustaviti, koristite „Prestani dodavati“.','Obriši',()=>guard(null,async()=>{await q(sb.rpc('obrisi_predlozak',{p_id:STE.id}));await loadStavke();STE=null;PSET='stavke';view='pset';closeSheet();render(true);toast('Predložak obrisan')}))},
+ kstv:d=>{const T=S.stv.find(x=>x.id===d.t);if(!T)return;const V=stvNow(T),k=T.id+'|'+d.id,old=S.stvD[k],on=stvInc(T,V,d.id);
+  const nv=V.kome==='sva'?(on?false:null):(on?null:true);if(nv===null)delete S.stvD[k];else S.stvD[k]=nv;keepY();
+  q(sb.rpc('postavi_stavku_djetetu',{p_predlozak:T.id,p_dijete:d.id,p_ukljuceno:nv})).then(()=>toast(on?(V.kome==='sva'?'Oslobođeno: '+V.naziv:'Uklonjeno: '+V.naziv):'Uključeno: '+V.naziv)).catch(e=>{if(old===undefined)delete S.stvD[k];else S.stvD[k]=old;keepY();toast(errText(e))})}
+});
+function stvPayload(on){if(!STE)return null;const iz=+String(STE.iznos).replace(',','.').replace(/km|\s/gi,'');
+ if(!String(STE.naziv||'').trim()){toast('Upišite naziv stavke');return null}if(!isFinite(iz)||iz<0||String(STE.iznos).trim()===''){toast('Iznos nije ispravan');return null}if(!STE.od){toast('Odaberite od kojeg mjeseca važi');return null}
+ return {naziv:STE.naziv.trim(),godina_naziv:STE.gn,iznos:iz,mjesec:+STE.mjesec,ponavljanje:STE.pon,godina:STE.pon==='jednom'?+STE.godina:null,kome:STE.kome,nova_djeca:STE.pon==='godisnje'&&!!STE.nova,prihod:STE.prihod,od:STE.od+'-01',aktivan:on}}
+Object.assign(C,{stvf:t=>{if(!STE)return;STE[t.dataset.f]=t.value;keepY()}});
 
 /* ---------- start ---------- */
 if(!sb){$('#main').innerHTML='<div class="empty">Aplikacija se ne može učitati. Provjerite internet vezu i osvježite stranicu.</div>'}
