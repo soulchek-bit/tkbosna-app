@@ -512,6 +512,23 @@ input.klk{background:var(--brand2);border-color:#b9d3b0}
 .kgone{background:#fdecea;color:var(--danger);border-radius:14px;padding:12px 14px;margin:12px 0 4px;font-weight:600;font-size:14.5px}
 .kdelz{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}.kdtr{color:#fff!important;background:var(--danger);border-color:var(--danger)}
 .pv{background:var(--brand2);color:var(--brand);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:12px;line-height:1.4}.pv b{font-weight:700}
+.vsw{display:flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.vsw button{width:42px;height:34px;border:0;border-radius:9px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.vsw button.on{background:var(--brand2);color:var(--brand)}
+.barr{display:flex;align-items:center;gap:8px;margin-left:auto}
+.tgl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 4px 8px}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1000px){.tgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:112px;padding:13px;border-radius:18px;background:#fff;border:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer;box-shadow:0 1px 2px rgba(20,40,20,.04)}
+.tile:active{transform:scale(.98)}
+.tic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:auto;flex:none}
+.tic.g{background:var(--brand2);color:var(--brand)}.tic.b{background:#E6F1FB;color:#185FA5}.tic.a{background:#FAEEDA;color:#854F0B}.tic.n{background:#f0f2ee;color:#5b635c}
+.tnum{position:absolute;top:13px;right:14px;font-size:21px;font-weight:700}
+.tbadge{position:absolute;top:44px;right:12px;font-size:11px;font-weight:700;background:#FAEEDA;color:#854F0B;border-radius:8px;padding:2px 7px}
+.ttl{font-size:15px;font-weight:700;margin-top:10px;line-height:1.2}
+.tsub{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.twide{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:10px 14px;border-radius:16px;background:#fff;border:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer}
+.twide .tic{margin:0;width:34px;height:34px}.twide .ttl{margin:0;font-size:15px}.tws{margin-left:auto;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
@@ -892,6 +909,7 @@ const V={};
 /* ---------- nazad (dugme, swipe s ivice, Android "nazad") ---------- */
 let reportFrom='djeca';
 function backTarget(){
+ if(view==='admin'&&ASEC){if(INBACK)ASEC=null;return 'admin'}
  if($('#sheet')&&$('#sheet').innerHTML)return 'sheet';
  if(!me)return null;
  if(view==='unos'&&W.step>1&&W.step<5)return 'step';
@@ -1446,13 +1464,14 @@ function saveSchool(list,hrs){hrs=hrs||{};const old=S.schoolDays.slice(),oldH={.
  const p=list.map(d=>({datum:d,od:S.schoolHrs[d].od,do:S.schoolHrs[d].do}));
  FQ=FQ.then(()=>q(sb.rpc('postavi_skola_dane_sati',{p_mjesec:month+'-01',p_dani:p}))).catch(e=>{S.schoolDays=old;S.schoolHrs=oldH;render();toast(errText(e))})}
 function sec(scope,key,title,summary,body){
- if(scope==='postavke'){PSB[key]={title,body};return `<div class="acc"><button class="acc-h" data-act="pset" data-k="${key}"><span class="acc-t">${title}</span><span class="acc-s">${summary||''}</span><span class="acc-i">${I.chev}</span></button></div>`}
+ if(scope==='admin')ASB[key]={title,sum:summary,body};
+ if(scope==='postavke'){PSB[key]={title,body,sum:summary};return `<div class="acc"><button class="acc-h" data-act="pset" data-k="${key}"><span class="acc-t">${title}</span><span class="acc-s">${summary||''}</span><span class="acc-i">${I.chev}</span></button></div>`}
  const o=OPEN[scope].has(key);
  return `<div class="acc ${o?'open':''}"><button class="acc-h" data-act="acc" data-sc="${scope}" data-k="${key}"><span class="acc-t">${title}</span><span class="acc-s">${summary||''}</span><span class="acc-i">${I.chev}</span></button>${o?`<div class="acc-b">${typeof body==='function'?body():body}</div>`:''}</div>`}
-function accBar(scope,title){return `<div class="bar"><h2>${title}</h2><button class="xbtn accall" data-act="accall" data-sc="${scope}" ${OPEN[scope].size?'':'disabled'}>Zatvori sve</button></div>`}
+function accBar(scope,title){return `<div class="bar"><h2>${title}</h2>${scope==='admin'?`<div class="barr">${vSwitch('admin')}`:''}<button class="xbtn accall" data-act="accall" data-sc="${scope}" ${OPEN[scope].size?'':'disabled'}>Zatvori sve</button>${scope==='admin'?'</div>':''}</div>`}
 V.postavke=()=>{
  const x=(k,id)=>`<button class="xbtn" data-act="rm" data-k="${k}" data-id="${id}" aria-label="Ukloni">✕</button>`;
- let h=`<div class="bar"><h2>Postavke</h2></div>`;
+ let h=`<div class="bar"><h2>Postavke</h2>${vSwitch('postavke')}</div>`;
  h+=sec('postavke','vrste','Vrste treninga i cijene',active(S.types).length+'',()=>`<div class="rows set">`+active(S.types).map(t=>`<div class="item trow"><span class="dot" style="--c:${t.color}"></span><input data-change="tname" data-id="${t.id}" value="${esc(t.name)}"><input data-change="tprice" data-id="${t.id}" inputmode="decimal" value="${num(t.price)}">${x('types',t.id)}</div>`).join('')+`<button class="addbtn" data-act="tadd">+ Dodaj vrstu treninga</button></div><div class="card" style="padding:10px 12px;margin-top:10px"><div style="font-weight:600">Ulazi u školu tenisa</div><div class="s" style="font-size:12px;color:var(--muted);margin:2px 0 8px">Označene vrste u satima škole ulaze u mjesečni iznos (do broja dana škole u mjesecu). Neoznačene (npr. individualni) se uvijek naplaćuju.</div><div class="cchips">${active(S.types).map(t=>`<button class="cchip ${t.inSchool?'on':''}" data-act="tsk" data-id="${t.id}">${t.inSchool?'✓ ':''}${esc(t.name)}</button>`).join('')}</div></div>
   <p class="hint">Cijena je u KM po satu. Nova cijena važi samo za nove unose – već uneseni treninzi zadržavaju cijenu s kojom su sačuvani.</p>`);
  h+=sec('postavke','trajanja','Ponuđena trajanja („Koliko sati?“)',DUR().length+'',()=>`<div class="rows" style="padding:12px"><div class="durs">${DUR().map((v,i)=>`<span class="dchip"><button data-act="dedit" data-i="${i}">${durText(v)}</button><button class="dx" data-act="ddel" data-i="${i}" aria-label="Obriši">✕</button></span>`).join('')}</div>
@@ -1475,7 +1494,7 @@ V.postavke=()=>{
  const archNote=a=>{if(!isSuper()||!UK.loaded)return'';const n=a[0]==='children'?UK.kids[a[1]]:a[0]==='trainers'?UK.users[a[1]]:0;if(n==null&&a[0]!=='types')return'';if(a[0]==='courts')return ' · stari termini zadržavaju cijene';if(a[0]==='children'&&n)return ` · ${n} treninga`;return n?` · ${a[0]==='children'?n+' treninga':'ima unose'} – ne može se obrisati`:a[0]==='types'?' · stari treninzi zadržavaju naziv i cijenu':a[0]==='children'?' · bez treninga':' · bez unosa'};
  const arch=[...S.types.filter(t=>t.archived).map(t=>['types',t.id,t.name,'Vrsta treninga']),...(S.courts||[]).filter(t=>t.archived).map(t=>['courts',t.id,t.name,'Teren']),...S.children.filter(t=>t.archived).map(t=>['children',t.id,t.name,'Dijete']),...S.trainers.filter(t=>t.archived&&!t.hidden&&t.role!=='superadmin').map(t=>['trainers',t.id,t.name,(t.role==='direktor'?'Direktor':'Trener')+' · blokiran (nema pristup)'])];
  if(arch.length)h+=sec('postavke','uklonjeno','Uklonjeno',arch.length+'',()=>`<div class="rows">`+arch.map(a=>`<div class="row"><div class="grow"><div class="t">${esc(a[2])}</div><div class="s">${a[3]}${archNote(a)}</div></div>${a[0]==='trainers'?`<button class="xbtn" style="color:var(--brand)" data-act="uact" data-id="${a[1]}">Odobri</button>`:`<button class="xbtn" style="color:var(--brand)" data-act="restore" data-k="${a[0]}" data-id="${a[1]}">Vrati</button>`}${delBtn(a)}</div>`).join('')+`</div><p class="hint">Uklonjeno ostaje u starim unosima i izvještajima.</p>`);
- return h;
+ return PVW.postavke==='grid'?postGrid():h;
 };
 V.pset=()=>{V.postavke();const p=PSB[PSET];if(!p){view='postavke';return V.postavke()}
  return `<div class="bar sub"><button class="back" data-act="back">${I.left}Postavke</button></div>`+(PSET==='eventi'&&S.eventsOk?`<div class="evyh"><h2>${p.title}</h2><div class="evys"><button class="evar" data-act="evyr" data-v="-1" aria-label="Prethodna godina">${I.left}</button><button class="evyb" data-act="evyr" data-v="0">${EVY}</button><button class="evar r" data-act="evyr" data-v="1" aria-label="Sljedeća godina">${I.left}</button></div></div>`:`<h2>${p.title}</h2>`)+(typeof p.body==='function'?p.body():p.body)};
@@ -2538,6 +2557,43 @@ function stvPayload(on){if(!STE)return null;const iz=+String(STE.iznos).replace(
  if(!String(STE.naziv||'').trim()){toast('Upišite naziv stavke');return null}if(!isFinite(iz)||iz<0||String(STE.iznos).trim()===''){toast('Iznos nije ispravan');return null}if(!STE.od){toast('Odaberite od kojeg mjeseca važi');return null}
  return {naziv:STE.naziv.trim(),godina_naziv:STE.gn,iznos:iz,mjesec:+STE.mjesec,ponavljanje:STE.pon,godina:STE.pon==='jednom'?+STE.godina:null,kome:STE.kome,nova_djeca:STE.pon==='godisnje'&&!!STE.nova,prihod:STE.prihod,od:STE.od+'-01',aktivan:on}}
 Object.assign(C,{stvf:t=>{if(!STE)return;STE[t.dataset.f]=t.value;keepY()}});
+
+/* ---------- izbor prikaza: lista ili pločice (pamti se samo na ovom uređaju) ---------- */
+let ASEC=null;const ASB={};
+const PVW={};['postavke','admin'].forEach(k=>{try{PVW[k]=localStorage.getItem('tkb_prikaz_'+k)==='grid'?'grid':'list'}catch(e){PVW[k]='list'}});
+const GSV=p=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const GI={list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',grid:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+ djeca:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M15.5 14.6c3 .1 6 1.6 6 4.9"/>',treneri:'<rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="10" r="3"/><path d="M8 17c.7-2 2.2-3 4-3s3.3 1 4 3"/>',
+ eventi:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',skola:'<circle cx="12" cy="12" r="8.5"/><path d="M5 7.5c3 1.5 4 4 4 4.5s-1 3-4 4.5M19 7.5c-3 1.5-4 4-4 4.5s1 3 4 4.5"/>',
+ vrste:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 12h8M8 15h5"/>',trajanja:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',tereni:'<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M12 5v14M3.5 12h17M7 8.5v7M17 8.5v7"/>',
+ stavke:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',poruka:'<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>',uklonjeno:'<rect x="3.5" y="4" width="17" height="5" rx="1.2"/><path d="M5.5 9v9.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
+ opste:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',korisnici:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',backup:'<path d="M12 4v10M8 10l4 4 4-4M5 17v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2"/>',
+ nuliranje:'<path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',dnevnik:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',adjeca:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M15.5 14.6c3 .1 6 1.6 6 4.9"/>'};
+const vSwitch=sc=>`<div class="vsw" role="group" aria-label="Prikaz"><button class="${PVW[sc]==='list'?'on':''}" data-act="pview" data-sc="${sc}" data-v="list" aria-label="Lista" aria-pressed="${PVW[sc]==='list'}">${GSV(GI.list)}</button><button class="${PVW[sc]==='grid'?'on':''}" data-act="pview" data-sc="${sc}" data-v="grid" aria-label="Pločice" aria-pressed="${PVW[sc]==='grid'}">${GSV(GI.grid)}</button></div>`;
+const PGRP=[['Klub','g',['djeca','treneri','eventi','skola']],['Treninzi i tereni','b',['vrste','trajanja','tereni']],['Naplata i roditelji','a',['stavke','poruka']]];
+const PSUB={djeca:'karton, kandidati',treneri:'nalozi, pauze',eventi:'kampovi, turniri',trajanja:'„Koliko sati?“',tereni:'cijene, besplatni sati',stavke:'članarina i ostalo',poruka:'tekst uz izvještaj',vrste:'cijene po satu'};
+const PTT={trajanja:'Trajanja'};
+function tileOf(key,e,col,act,extra){const sm=String(e.sum||'').replace(/<[^>]*>/g,'').trim(),m=sm.match(/^(\d+)(\s*·.*)?$/),n=m?m[1]:'',rest=m?(m[2]||'').replace(/^\s*·\s*/,''):sm;
+ const badge=key==='djeca'&&typeof prijNew==='function'&&prijNew()?`<span class="tbadge">${prijNew()} ${prijNew()===1?'nova':'nove'}</span>`:'';
+ const sub=key==='djeca'?PSUB.djeca:(rest&&!m?rest:PSUB[key]||rest||'');
+ return `<button class="tile" data-act="${act}" data-k="${key}"${extra||''}><span class="tic ${col}">${GSV(GI[key]||GI.list)}</span>${n?`<span class="tnum">${n}</span>`:''}${badge}<span class="ttl">${esc(PTT[key]||e.title)}</span>${sub?`<span class="tsub">${esc(sub)}</span>`:''}</button>`}
+function postGrid(){let h=`<div class="bar"><h2>Postavke</h2>${vSwitch('postavke')}</div>`;const used=new Set();
+ PGRP.forEach(([t,col,keys])=>{const ks=keys.filter(k=>PSB[k]);if(!ks.length)return;ks.forEach(k=>used.add(k));h+=`<div class="tgl">${t}</div><div class="tgrid">${ks.map(k=>tileOf(k,PSB[k],col,'pset')).join('')}</div>`});
+ const rest=Object.keys(PSB).filter(k=>!used.has(k)&&k!=='uklonjeno');if(rest.length)h+=`<div class="tgl">Ostalo</div><div class="tgrid">${rest.map(k=>tileOf(k,PSB[k],'g','pset')).join('')}</div>`;
+ if(PSB.uklonjeno)h+=`<button class="twide" data-act="pset" data-k="uklonjeno"><span class="tic n">${GSV(GI.uklonjeno)}</span><span class="ttl">Uklonjeno</span><span class="tws">${esc(String(PSB.uklonjeno.sum||''))} ›</span></button>`;
+ return h}
+function adminGrid(full){const i=full.indexOf('<div class="card swcard">'),j=full.indexOf('<div class="acc',i);const sw=i>=0?full.slice(i,j>i?j:undefined):'';
+ if(ASEC){const e=ASEC==='opste'?{title:'Aplikacija',body:sw}:ASB[ASEC];if(e){const b=typeof e.body==='function'?e.body():e.body;return `<div class="bar sub"><button class="back" data-act="back">${I.left}Admin</button></div><h2>${esc(e.title)}</h2>${ASEC==='opste'?b:`<div class="acc open"><div class="acc-b">${b}</div></div>`}`}ASEC=null}
+ const cols={djeca:'g',korisnici:'b',backup:'b',nuliranje:'a',dnevnik:'b'};
+ let h=`<div class="bar"><h2>Admin</h2>${vSwitch('admin')}</div><div class="tgrid">`+tileOf('opste',{title:'Aplikacija',sum:S.paused?'pauzirano':'prekidači'},'g','asec');
+ Object.keys(ASB).forEach(k=>{h+=tileOf(k==='djeca'?'adjeca':k,ASB[k],cols[k]||'b','asec',` data-ak="${k}"`)});return h+`</div>`}
+Object.assign(A,{
+ pview:d=>{PVW[d.sc]=d.v;try{localStorage.setItem('tkb_prikaz_'+d.sc,d.v)}catch(e){}ASEC=null;render(true)},
+ asec:d=>{ASEC=d.ak||d.k;SAVEDY.admin=window.scrollY;render(true)}
+});
+
+{const _adm=V.admin;V.admin=()=>{const h=_adm();if(PVW.admin!=='grid'||h.includes('class="loading"'))return h;return adminGrid(h)}}
+{const _go=A.go;A.go=(d,el)=>{if(d&&d.v==='admin')ASEC=null;return _go(d,el)}}
 
 /* ---------- start ---------- */
 if(!sb){$('#main').innerHTML='<div class="empty">Aplikacija se ne može učitati. Provjerite internet vezu i osvježite stranicu.</div>'}
